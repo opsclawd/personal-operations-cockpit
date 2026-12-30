@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "packageManager": "pnpm",
+  "commands": {
+    "build": "pnpm build",
+    "lint": "pnpm lint",
+    "typecheck": "pnpm typecheck",
+    "test": "pnpm test",
+    "boundaryCheck": "pnpm boundaries"
+  }
+}
