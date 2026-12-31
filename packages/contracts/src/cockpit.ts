@@ -218,6 +218,7 @@ export const HandledViewDtoSchema = z
     done: z.array(TaskDtoSchema),
     dismissed: z.array(TaskDtoSchema),
     merged: z.array(TaskDtoSchema),
+    mergedParentTitles: z.record(TaskIdSchema, z.string().trim().min(1)).optional(),
     syncBanner: SyncHealthBannerDtoSchema
   })
   .strict();

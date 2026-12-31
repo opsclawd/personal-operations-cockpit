@@ -66,6 +66,34 @@ export function compareTasksByUrgency(
   return a.id.localeCompare(b.id);
 }
 
+export function compareTasksByPriorityThenUrgency(
+  a: Task,
+  b: Task,
+  todayLocal: CalendarDate
+): number {
+  const validToday = parseCalendarDate(todayLocal, 'todayLocal');
+  const priorityDiff = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+  if (priorityDiff !== 0) {
+    return priorityDiff;
+  }
+
+  const aOverdue = a.dueDate !== undefined && a.dueDate < validToday;
+  const bOverdue = b.dueDate !== undefined && b.dueDate < validToday;
+  if (aOverdue !== bOverdue) {
+    return aOverdue ? -1 : 1;
+  }
+
+  if (a.dueDate !== undefined && b.dueDate !== undefined) {
+    if (a.dueDate !== b.dueDate) {
+      return a.dueDate.localeCompare(b.dueDate);
+    }
+  } else if (a.dueDate !== undefined || b.dueDate !== undefined) {
+    return a.dueDate !== undefined ? -1 : 1;
+  }
+
+  return a.id.localeCompare(b.id);
+}
+
 export function selectMorningNowTasks(
   tasks: readonly Task[],
   todayLocal: CalendarDate,
@@ -95,7 +123,7 @@ export function selectDoTheseFirstTasks(
 
   return Object.freeze(
     [...eligible]
-      .sort((a, b) => compareTasksByUrgency(a, b, validToday))
+      .sort((a, b) => compareTasksByPriorityThenUrgency(a, b, validToday))
       .slice(0, cap)
   );
 }

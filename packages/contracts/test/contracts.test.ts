@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { COCKPIT_PILLARS } from '@cockpit/domain';
 import {
+  AllTasksViewDtoSchema,
   CockpitTriageCommandDtoSchema,
   DashboardBannerAlertDtoSchema,
+  HandledViewDtoSchema,
   MorningViewDtoSchema,
   NlmCliCapabilitiesDtoSchema,
   PillarStatusBriefDtoSchema,
@@ -504,5 +506,63 @@ describe('@cockpit/contracts strict Zod schemas', () => {
         factId: 'REF-009'
       })
     ).toMatchObject({ type: 'RESTORE_REFERENCE_FACT' });
+  });
+
+  it('validates HandledViewDtoSchema with mergedParentTitles and AllTasksViewDtoSchema cap of 5', () => {
+    const syncBanner = {
+      state: 'never_synced' as const,
+      summaryText: 'Never synced.',
+      remediationCommands: []
+    };
+    const task = {
+      id: 'TSK-001',
+      title: 'Parent task',
+      priority: 'P1' as const,
+      primaryPillar: 'manotick' as const,
+      owner: 'me' as const,
+      status: 'open' as const,
+      aliases: [],
+      lockedFields: [],
+      sourceNotebooks: [{ notebookId: 'nb-1', notebookName: 'Primary' }],
+      needsReview: false,
+      lastSyncedAt: SYNC_TS
+    };
+
+    expect(
+      HandledViewDtoSchema.parse({
+        generatedAt: SYNC_TS,
+        needsReviewCount: 0,
+        snoozed: [],
+        done: [],
+        dismissed: [],
+        merged: [
+          {
+            ...task,
+            id: 'TSK-002',
+            status: 'merged',
+            mergedIntoTaskId: 'TSK-001'
+          }
+        ],
+        mergedParentTitles: { 'TSK-001': 'Parent task' },
+        syncBanner
+      })
+    ).toMatchObject({
+      mergedParentTitles: { 'TSK-001': 'Parent task' }
+    });
+
+    expect(() =>
+      AllTasksViewDtoSchema.parse({
+        generatedAt: SYNC_TS,
+        needsReviewCount: 0,
+        doTheseFirst: [1, 2, 3, 4, 5, 6].map((n) => ({
+          ...task,
+          id: `TSK-00${n}`
+        })),
+        dueWithin14Days: [],
+        openTasks: [],
+        mergeCandidates: [],
+        syncBanner
+      })
+    ).toThrow();
   });
 });

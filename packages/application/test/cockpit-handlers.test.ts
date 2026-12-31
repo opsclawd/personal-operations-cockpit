@@ -812,4 +812,89 @@ describe('application cockpit handlers, undo window, deltas, and view queries', 
     expect(restoredView.facts.find((f) => f.id === 'REF-001')?.status).toBe('active');
     expect(restoredView.facts.find((f) => f.id === 'REF-003')?.status).toBe('active');
   });
+
+  it('populates mergedParentTitles in GetHandledViewUseCase and priority-first Do these first + 90-day mergeCandidates in GetAllTasksViewUseCase', async () => {
+    const h = setupHarness();
+    const now: IsoDateTimeString = '2026-01-10T12:00:00.000Z';
+    const recentDoneAt: IsoDateTimeString = '2025-12-20T12:00:00.000Z';
+    const oldDoneAt: IsoDateTimeString = '2025-09-01T12:00:00.000Z';
+
+    h.taskRepo.seed([
+      createTask({
+        id: 'TSK-001',
+        title: 'Bind home insurance',
+        priority: 'P2',
+        primaryPillar: 'manotick',
+        owner: 'me',
+        dueDate: '2026-01-05', // P2 overdue
+        sourceNotebooks: NB_1,
+        lastSyncedAt: now
+      }),
+      createTask({
+        id: 'TSK-002',
+        title: 'Send closing docs',
+        priority: 'P1',
+        primaryPillar: 'manotick',
+        owner: 'me',
+        dueDate: '2026-01-12', // P1 upcoming
+        sourceNotebooks: NB_1,
+        lastSyncedAt: now
+      }),
+      createTask({
+        id: 'TSK-003',
+        title: 'Waiting on lawyer',
+        priority: 'P1',
+        primaryPillar: 'manotick',
+        owner: 'waiting_on:Lawyer',
+        dueDate: '2026-01-04', // P1 overdue waiting_on -> excluded from doTheseFirst
+        sourceNotebooks: NB_1,
+        lastSyncedAt: now
+      }),
+      createTask({
+        id: 'TSK-004',
+        title: 'Merged duplicate of open parent',
+        priority: 'P2',
+        primaryPillar: 'manotick',
+        owner: 'me',
+        status: 'merged',
+        mergedIntoTaskId: 'TSK-001',
+        sourceNotebooks: NB_1,
+        lastSyncedAt: now
+      }),
+      createTask({
+        id: 'TSK-005',
+        title: 'Recent done task',
+        priority: 'P2',
+        primaryPillar: 'auto',
+        owner: 'me',
+        status: 'done',
+        completedAt: recentDoneAt,
+        completionSource: 'manual',
+        sourceNotebooks: NB_1,
+        lastSyncedAt: now
+      }),
+      createTask({
+        id: 'TSK-006',
+        title: 'Old done task (>90 days)',
+        priority: 'P3',
+        primaryPillar: 'auto',
+        owner: 'me',
+        status: 'done',
+        completedAt: oldDoneAt,
+        completionSource: 'manual',
+        sourceNotebooks: NB_1,
+        lastSyncedAt: now
+      })
+    ]);
+
+    const allTasks = await h.getAllTasks.execute({ now, timeZone: 'America/Toronto' });
+    expect(allTasks.doTheseFirst.map((t) => t.id)).toEqual(['TSK-002', 'TSK-001']);
+    expect(allTasks.mergeCandidates.map((t) => t.id)).toContain('TSK-005');
+    expect(allTasks.mergeCandidates.map((t) => t.id)).not.toContain('TSK-006');
+
+    const handled = await h.getHandled.execute({ now, timeZone: 'America/Toronto' });
+    expect(HandledViewDtoSchema.parse(handled).mergedParentTitles).toEqual({
+      'TSK-001': 'Bind home insurance'
+    });
+  });
 });
