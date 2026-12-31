@@ -74,4 +74,15 @@ describe('Single-operator architecture & boundary assertions', () => {
       expect(res.statusCode).toBe(404);
     }
   });
+
+  it('enforces read-only-knowledge-source-policy in infrastructure sync adapters', () => {
+    const packagesRoot = resolve(import.meta.dirname, '../..');
+    const nlmAdapterSrc = readFileSync(
+      join(packagesRoot, 'infrastructure/src/sync/nlm-cli-adapter.ts'),
+      'utf8'
+    );
+    expect(nlmAdapterSrc).toContain('runReadOnlyNlmProcess');
+    expect(nlmAdapterSrc).toContain('--new-conversation');
+    expect(nlmAdapterSrc).not.toMatch(/execReadOnlyNlm\(\[\s*['"](?:create|delete|add|update|remove|rename|share|upload|note)['"]/);
+  });
 });

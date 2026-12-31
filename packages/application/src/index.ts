@@ -4,6 +4,8 @@ export * from './tasks/ports.js';
 export * from './reference/ports.js';
 export * from './sync/ports.js';
 export * from './sync/prune-sync-runs.js';
+export * from './sync/preflight-auth.js';
+export * from './sync/collect-changed-notebooks.js';
 
 export interface ICoreRepository {
   ping(): Promise<boolean>;

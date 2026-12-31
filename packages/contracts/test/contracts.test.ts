@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { COCKPIT_PILLARS } from '@cockpit/domain';
 import {
   CockpitTriageCommandDtoSchema,
+  DashboardBannerAlertDtoSchema,
   MorningViewDtoSchema,
+  NlmCliCapabilitiesDtoSchema,
   PillarStatusBriefDtoSchema,
   ReferenceFactDtoSchema,
   SyncDeltaEnvelopeSchema,
   SyncRunRecordDtoSchema,
-  TaskDtoSchema
+  TaskDtoSchema,
+  WorkstationScheduleConfigDtoSchema
 } from '../src/index.js';
 
 const SYNC_TS = '2026-01-08T15:00:00Z';
@@ -254,6 +257,90 @@ describe('@cockpit/contracts strict Zod schemas', () => {
         ...base,
         status: 'failed_auth',
         finishedAt: '2026-01-08T15:01:00Z'
+      })
+    ).toThrow();
+  });
+
+  it('validates NlmCliCapabilitiesDtoSchema cross-field invariants', () => {
+    const valid = {
+      checkedAt: SYNC_TS,
+      binary: 'nlm',
+      installedVersion: '0.3.1',
+      pinnedVersion: '0.3.1',
+      versionMatches: true,
+      authCheckCommand: 'auth refresh' as const,
+      authRefreshExitCode: 0,
+      loginCheckExitCode: 0,
+      supportsTags: false,
+      supportsNewConversation: true,
+      supportsUpdatedAtTimestamps: false,
+      fallbackRequired: {
+        localPillarMapping: true,
+        localSha256Hashing: true
+      }
+    };
+
+    expect(NlmCliCapabilitiesDtoSchema.parse(valid)).toEqual(valid);
+
+    // Contradictory fallbackRequired.localPillarMapping
+    expect(() =>
+      NlmCliCapabilitiesDtoSchema.parse({
+        ...valid,
+        fallbackRequired: { localPillarMapping: false, localSha256Hashing: true }
+      })
+    ).toThrow();
+
+    // Contradictory versionMatches
+    expect(() =>
+      NlmCliCapabilitiesDtoSchema.parse({
+        ...valid,
+        installedVersion: '0.3.2',
+        versionMatches: true
+      })
+    ).toThrow();
+  });
+
+  it('validates WorkstationScheduleConfigDtoSchema and DashboardBannerAlertDtoSchema', () => {
+    expect(
+      WorkstationScheduleConfigDtoSchema.parse({
+        timeZone: 'America/Toronto',
+        times: ['06:30', '17:30'],
+        workerCommand: 'node packages/composition/dist/worker.js',
+        workingDirectory: '/opt/personal-operations-cockpit'
+      })
+    ).toBeDefined();
+
+    expect(() =>
+      WorkstationScheduleConfigDtoSchema.parse({
+        timeZone: 'America/Toronto',
+        times: ['25:99'],
+        workerCommand: 'node worker.js',
+        workingDirectory: '/app'
+      })
+    ).toThrow();
+
+    expect(
+      DashboardBannerAlertDtoSchema.parse({
+        id: 'alert-1',
+        alertType: 'sync_failure',
+        runId: 'run-1',
+        occurredAt: SYNC_TS,
+        errorCode: 'NLM_AUTH_FAILED',
+        message: 'Auth failed',
+        remediationCommands: ['nlm auth refresh', 'nlm login']
+      })
+    ).toBeDefined();
+
+    expect(() =>
+      DashboardBannerAlertDtoSchema.parse({
+        id: 'alert-2',
+        alertType: 'sync_failure',
+        runId: 'run-1',
+        occurredAt: SYNC_TS,
+        errorCode: 'NLM_AUTH_FAILED',
+        message: 'Auth failed',
+        remediationCommands: [],
+        extraField: 'not-allowed'
       })
     ).toThrow();
   });

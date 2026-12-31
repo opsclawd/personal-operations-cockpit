@@ -1,7 +1,13 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  createPillarStatusBrief,
+  createReferenceFact,
+  createTask
+} from '@cockpit/domain';
 import {
   createSingleOperatorSessionToken,
   SINGLE_OPERATOR_SESSION_COOKIE
@@ -118,6 +124,133 @@ describe('Web and Worker composition roots (integration)', () => {
       expect(backupResult.bytesWritten).toBeGreaterThan(0);
     } finally {
       await worker.close();
+    }
+  });
+
+  it('aborts pre-flight auth failure non-destructively, records failed_auth SyncRun, persists dashboard alert, and delivers webhook', async () => {
+    const stubDir = mkdtempSync(join(tmpdir(), 'cockpit-comp-nlm-'));
+    const stubNlm = join(stubDir, 'nlm');
+    writeFileSync(
+      stubNlm,
+      `#!/usr/bin/env node
+const args = process.argv.slice(2);
+if (args[0] === 'auth' && args[1] === 'refresh') {
+  console.error('Auth token expired');
+  process.exit(5);
+}
+process.exit(9);
+`,
+      'utf8'
+    );
+    chmodSync(stubNlm, 0o755);
+
+    const webhookPayloads: string[] = [];
+    const webhookServer = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk: Buffer) => chunks.push(chunk));
+      req.on('end', () => {
+        webhookPayloads.push(Buffer.concat(chunks).toString('utf8'));
+        res.statusCode = 200;
+        res.end('ok');
+      });
+    });
+
+    await new Promise<void>((resolve) => {
+      webhookServer.listen(0, '127.0.0.1', () => resolve());
+    });
+
+    const addr = webhookServer.address();
+    if (!addr || typeof addr === 'string') {
+      throw new Error('Failed to bind webhook test server');
+    }
+
+    const worker = createWorkerCompositionRoot({
+      databaseUrl: pg.databaseUrl,
+      env: {
+        NLM_CLI_BINARY: stubNlm,
+        COCKPIT_ALERT_WEBHOOK_URL: `http://127.0.0.1:${addr.port}/alerts`
+      },
+      now: () => '2026-01-08T06:30:04.000Z'
+    });
+
+    try {
+      const initialTask = createTask({
+        id: 'TSK-001',
+        title: 'Existing task must remain unmutated',
+        priority: 'P1',
+        primaryPillar: 'manotick',
+        owner: 'me',
+        sourceNotebooks: [{ notebookId: 'nb-1', notebookName: 'Manotick' }],
+        lastSyncedAt: '2026-01-07T06:30:00.000Z'
+      });
+      const initialFact = createReferenceFact({
+        id: 'REF-001',
+        category: 'Account',
+        label: 'Account ID',
+        value: 'ACC-100',
+        primaryPillar: 'manotick',
+        sourceNotebooks: [{ notebookId: 'nb-1', notebookName: 'Manotick' }],
+        lastSyncedAt: '2026-01-07T06:30:00.000Z'
+      });
+      const initialBrief = createPillarStatusBrief({
+        pillar: 'manotick',
+        summary: 'Existing brief must remain unmutated.',
+        sourceNotebooks: [{ notebookId: 'nb-1', notebookName: 'Manotick' }],
+        lastSyncedAt: '2026-01-07T06:30:00.000Z'
+      });
+
+      await worker.repositories.taskRepository.save(initialTask);
+      await worker.repositories.referenceRepository.saveFact(initialFact);
+      await worker.repositories.referenceRepository.saveBrief(initialBrief);
+
+      const preflight = await worker.runPreflightAuth({
+        runId: 'run-preflight-fail-int',
+        startedAt: '2026-01-08T06:30:00.000Z'
+      });
+
+      expect(preflight.passed).toBe(false);
+
+      // Verify task, fact, and brief state is completely unmutated.
+      expect(await worker.repositories.taskRepository.findAll()).toEqual([initialTask]);
+      expect(await worker.repositories.referenceRepository.findFacts()).toEqual([initialFact]);
+      expect(await worker.repositories.referenceRepository.findBriefByPillar('manotick')).toEqual(
+        initialBrief
+      );
+
+      // Verify failed_auth SyncRun persisted.
+      const savedRun = await worker.repositories.syncRunRepository.findSyncRunById(
+        'run-preflight-fail-int'
+      );
+      expect(savedRun).toMatchObject({
+        runId: 'run-preflight-fail-int',
+        status: 'failed_auth',
+        errorCode: 'NLM_AUTH_FAILED'
+      });
+      expect(savedRun?.remediationHint).toContain('nlm auth refresh');
+      expect(savedRun?.remediationHint).toContain('nlm login');
+
+      // Verify dashboard banner alert persisted in PostgreSQL.
+      const bannerAlerts = await worker.adapters.dashboardBannerAdapter.listAlerts();
+      expect(bannerAlerts).toHaveLength(1);
+      expect(bannerAlerts[0]).toMatchObject({
+        alertType: 'sync_failure',
+        runId: 'run-preflight-fail-int',
+        remediationCommands: ['nlm auth refresh', 'nlm login']
+      });
+
+      // Verify webhook delivered.
+      expect(webhookPayloads).toHaveLength(1);
+      expect(JSON.parse(webhookPayloads[0]!)).toMatchObject({
+        event: 'sync_failure',
+        runId: 'run-preflight-fail-int',
+        remediationCommands: ['nlm auth refresh', 'nlm login']
+      });
+    } finally {
+      await worker.close();
+      await new Promise<void>((resolve, reject) => {
+        webhookServer.close((err) => (err ? reject(err) : resolve()));
+      });
+      rmSync(stubDir, { recursive: true, force: true });
     }
   });
 });

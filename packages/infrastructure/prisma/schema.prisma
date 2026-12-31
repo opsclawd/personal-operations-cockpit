@@ -170,3 +170,22 @@ model SyncLeaseRecord {
 
   @@map("sync_leases")
 }
+
+model DashboardAlertRecord {
+  id                      String   @id
+  alertType               String   @map("alert_type")
+  runId                   String   @map("run_id")
+  occurredAt              DateTime @map("occurred_at") @db.Timestamptz(3)
+  occurredAtIso           String   @map("occurred_at_iso")
+  errorCode               String?  @map("error_code")
+  message                 String?
+  remediationCommandsJson Json?    @map("remediation_commands_json")
+  findingsCount           Int?     @map("findings_count")
+  affectedNotebooksJson   Json?    @map("affected_notebooks_json")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([runId])
+  @@index([alertType])
+  @@index([occurredAt])
+  @@map("dashboard_alerts")
+}
