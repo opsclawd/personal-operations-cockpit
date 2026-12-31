@@ -62,6 +62,7 @@ export interface ISyncRunRepository {
   findSyncRunById(runId: string): Promise<SyncRunRecordDto | null>;
   listSyncRuns(limit?: number): Promise<readonly SyncRunRecordDto[]>;
   findLatestSyncRun(): Promise<SyncRunRecordDto | null>;
+  findLatestSuccessfulSyncRun(): Promise<SyncRunRecordDto | null>;
   pruneSyncRunsOlderThan(cutoff: IsoDateTimeString): Promise<number>;
   acquireSyncLease(
     runId: string,

@@ -3,7 +3,9 @@ import type {
   HandledViewDto,
   MorningViewDto,
   ReferenceViewDto,
+  SyncDeltaSummaryDto,
   SyncHealthBannerDto,
+  SyncRunRecordDto,
   TaskDto
 } from '@cockpit/contracts';
 import {
@@ -33,7 +35,7 @@ export interface CockpitViewQueryInput {
   readonly staleThresholdMinutes?: number;
 }
 
-const DEFAULT_STALE_THRESHOLD_MINUTES = 720;
+const DEFAULT_STALE_THRESHOLD_MINUTES = 1440;
 
 function toTaskDto(task: Task): TaskDto {
   return {
@@ -71,12 +73,36 @@ function toTaskDto(task: Task): TaskDto {
   };
 }
 
+function computeStalenessMinutes(now: IsoDateTimeString, refTimestamp: IsoDateTimeString): number {
+  return Math.max(0, Math.floor((Date.parse(now) - Date.parse(refTimestamp)) / 60_000));
+}
+
+function toDeltaSummary(run: SyncRunRecordDto): SyncDeltaSummaryDto {
+  return {
+    pillarsChecked: run.pillarsChecked,
+    tasksAdded: run.tasksAdded,
+    tasksUpdated: run.tasksUpdated,
+    tasksCompleted: run.tasksCompleted,
+    factsAdded: run.factsAdded,
+    factsUpdated: run.factsUpdated,
+    factsCompleted: run.factsCompleted
+  };
+}
+
+function formatHealthyDeltaSummary(delta: SyncDeltaSummaryDto): string {
+  return `All ${delta.pillarsChecked} pillars checked. ${delta.tasksAdded} tasks added, ${delta.tasksUpdated} updated, ${delta.tasksCompleted} completed.`;
+}
+
 async function buildSyncHealthBanner(
   syncRunRepository: ISyncRunRepository,
   now: IsoDateTimeString,
   staleThresholdMinutes = DEFAULT_STALE_THRESHOLD_MINUTES
 ): Promise<SyncHealthBannerDto> {
-  const latest = await syncRunRepository.findLatestSyncRun();
+  const [latest, lastSuccessful] = await Promise.all([
+    syncRunRepository.findLatestSyncRun(),
+    syncRunRepository.findLatestSuccessfulSyncRun()
+  ]);
+
   if (latest === null) {
     return {
       state: 'never_synced',
@@ -85,40 +111,108 @@ async function buildSyncHealthBanner(
     };
   }
 
-  const refTimestamp = latest.finishedAt ?? latest.startedAt;
-  const stalenessMinutes = Math.max(
-    0,
-    Math.floor((Date.parse(now) - Date.parse(refTimestamp)) / 60_000)
-  );
+  if (latest.status === 'running') {
+    if (lastSuccessful === null) {
+      return {
+        state: 'never_synced',
+        summaryText: 'Initial notebook sync is currently running.',
+        remediationCommands: []
+      };
+    }
 
-  if (latest.status === 'failed_auth' || latest.status === 'failed_extraction') {
-    return {
-      state: 'failed',
-      lastSyncedAt: refTimestamp,
-      stalenessMinutes,
-      summaryText:
-        latest.errorSummary ?? latest.errorMessage ?? 'Latest notebook sync failed.',
-      remediationCommands: latest.remediationHint ? [latest.remediationHint] : []
-    };
-  }
+    const refTimestamp = lastSuccessful.finishedAt ?? lastSuccessful.startedAt;
+    const stalenessMinutes = computeStalenessMinutes(now, refTimestamp);
+    const deltaSummary = toDeltaSummary(lastSuccessful);
 
-  if (stalenessMinutes > staleThresholdMinutes) {
+    if (stalenessMinutes > staleThresholdMinutes) {
+      return {
+        state: 'stale',
+        lastSyncedAt: refTimestamp,
+        lastSuccessfulSyncAt: refTimestamp,
+        stalenessMinutes,
+        deltaSummary,
+        summaryText: `Last notebook sync was ${stalenessMinutes} minutes ago.`,
+        remediationCommands: []
+      };
+    }
+
     return {
-      state: 'stale',
+      state: 'healthy',
       lastSyncedAt: refTimestamp,
+      lastSuccessfulSyncAt: refTimestamp,
       stalenessMinutes,
-      summaryText: `Last notebook sync was ${stalenessMinutes} minutes ago.`,
+      deltaSummary,
+      summaryText: formatHealthyDeltaSummary(deltaSummary),
       remediationCommands: []
     };
   }
 
+  if (latest.status === 'succeeded') {
+    const refTimestamp = latest.finishedAt ?? latest.startedAt;
+    const stalenessMinutes = computeStalenessMinutes(now, refTimestamp);
+    const deltaSummary = toDeltaSummary(latest);
+
+    if (stalenessMinutes > staleThresholdMinutes) {
+      return {
+        state: 'stale',
+        lastSyncedAt: refTimestamp,
+        lastSuccessfulSyncAt: refTimestamp,
+        stalenessMinutes,
+        deltaSummary,
+        summaryText: `Last notebook sync was ${stalenessMinutes} minutes ago.`,
+        remediationCommands: []
+      };
+    }
+
+    return {
+      state: 'healthy',
+      lastSyncedAt: refTimestamp,
+      lastSuccessfulSyncAt: refTimestamp,
+      stalenessMinutes,
+      deltaSummary,
+      summaryText: formatHealthyDeltaSummary(deltaSummary),
+      remediationCommands: []
+    };
+  }
+
+  const lastSuccessfulSyncAt =
+    lastSuccessful !== null ? (lastSuccessful.finishedAt ?? lastSuccessful.startedAt) : undefined;
+  const refTimestamp = lastSuccessfulSyncAt ?? latest.finishedAt ?? latest.startedAt;
+  const stalenessMinutes = computeStalenessMinutes(now, refTimestamp);
+  const deltaSummary = lastSuccessful !== null ? toDeltaSummary(lastSuccessful) : undefined;
+
+  if (latest.status === 'failed_auth') {
+    return {
+      state: 'failed',
+      failureKind: 'failed_auth',
+      lastSyncedAt: refTimestamp,
+      ...(lastSuccessfulSyncAt !== undefined ? { lastSuccessfulSyncAt } : {}),
+      stalenessMinutes,
+      ...(deltaSummary !== undefined ? { deltaSummary } : {}),
+      summaryText:
+        latest.errorSummary ?? latest.errorMessage ?? 'NotebookLM sign-in expired.',
+      remediationCommands: ['nlm auth refresh', 'nlm login']
+    };
+  }
+
   return {
-    state: 'healthy',
+    state: 'failed',
+    failureKind: 'failed_extraction',
     lastSyncedAt: refTimestamp,
+    ...(lastSuccessfulSyncAt !== undefined ? { lastSuccessfulSyncAt } : {}),
     stalenessMinutes,
-    summaryText: 'All configured notebooks synced normally.',
+    ...(deltaSummary !== undefined ? { deltaSummary } : {}),
+    pillarErrors: latest.pillarErrors ? [...latest.pillarErrors] : [],
+    summaryText:
+      latest.errorSummary ?? latest.errorMessage ?? 'Latest notebook extraction failed.',
     remediationCommands: []
   };
+}
+
+function countNeedsReviewTasks(tasks: readonly Task[]): number {
+  return tasks.filter(
+    (t) => (t.status === 'open' || t.status === 'snoozed') && t.needsReview
+  ).length;
 }
 
 async function loadTasksWithWakeUps(
@@ -147,9 +241,7 @@ export class GetMorningViewUseCase {
     const todayLocal = toCalendarDateInTimeZone(now, timeZone);
 
     const tasks = await loadTasksWithWakeUps(this.taskRepository, now);
-    const needsReviewCount = tasks.filter(
-      (t) => (t.status === 'open' || t.status === 'snoozed') && t.needsReview
-    ).length;
+    const needsReviewCount = countNeedsReviewTasks(tasks);
 
     const nowTasks = selectMorningNowTasks(tasks, todayLocal);
     const { chaseTodayTasks, upcomingChaseSummary } = selectChaseLists(tasks, todayLocal);
@@ -226,6 +318,7 @@ export class GetAllTasksViewUseCase {
 
     return {
       generatedAt: now,
+      needsReviewCount: countNeedsReviewTasks(tasks),
       doTheseFirst: doTheseFirst.map(toTaskDto),
       dueWithin14Days: dueWithin14Days.map(toTaskDto),
       openTasks: openTasks.map(toTaskDto),
@@ -258,6 +351,7 @@ export class GetHandledViewUseCase {
 
     return {
       generatedAt: now,
+      needsReviewCount: countNeedsReviewTasks(tasks),
       snoozed: snoozed.map(toTaskDto),
       done: done.map(toTaskDto),
       dismissed: dismissed.map(toTaskDto),
@@ -270,19 +364,22 @@ export class GetHandledViewUseCase {
 export class GetReferenceViewUseCase {
   constructor(
     private readonly referenceRepository: IReferenceRepository,
-    private readonly syncRunRepository: ISyncRunRepository
+    private readonly syncRunRepository: ISyncRunRepository,
+    private readonly taskRepository?: ITaskRepository
   ) {}
 
   async execute(input: CockpitViewQueryInput): Promise<ReferenceViewDto> {
     const now = parseIsoDateTime(input.now, 'now');
-    const [briefs, facts, syncBanner] = await Promise.all([
+    const [briefs, facts, syncBanner, needsReviewTasks] = await Promise.all([
       this.referenceRepository.findAllBriefs(),
       this.referenceRepository.findFacts(),
-      buildSyncHealthBanner(this.syncRunRepository, now, input.staleThresholdMinutes)
+      buildSyncHealthBanner(this.syncRunRepository, now, input.staleThresholdMinutes),
+      this.taskRepository ? this.taskRepository.findAll({ needsReview: true }) : Promise.resolve([])
     ]);
 
     return {
       generatedAt: now,
+      needsReviewCount: countNeedsReviewTasks(needsReviewTasks),
       briefs: briefs.map((b) => ({
         pillar: b.pillar,
         summary: b.summary,

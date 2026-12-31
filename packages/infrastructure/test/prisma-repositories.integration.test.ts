@@ -375,4 +375,66 @@ describe('Prisma PostgreSQL persistence adapters (integration)', () => {
     await expect(taskRepo.findById('INVALID-ID')).rejects.toThrow(DomainValidationError);
     await expect(refRepo.findFactById('INVALID-ID')).rejects.toThrow(DomainValidationError);
   });
+
+  it('findLatestSuccessfulSyncRun skips newer failed runs and orders null finishedAt last', async () => {
+    await expect(syncRepo.findLatestSuccessfulSyncRun()).resolves.toBeNull();
+
+    // Insert a legacy/corrupted succeeded row with null finishedAt directly to verify NULLS LAST ordering
+    await pg.prisma.syncRunRecord.create({
+      data: {
+        runId: 'run-ok-null-finished',
+        startedAt: new Date('2026-04-01T08:00:00.000Z'),
+        startedAtIso: '2026-04-01T08:00:00.000Z',
+        finishedAt: null,
+        finishedAtIso: null,
+        status: 'succeeded',
+        pillarsChecked: 6,
+        tasksAdded: 1,
+        tasksUpdated: 0,
+        tasksCompleted: 0,
+        factsAdded: 0,
+        factsUpdated: 0,
+        factsCompleted: 0,
+        redactionCount: 0,
+        notebookStatesJson: []
+      }
+    });
+
+    await syncRepo.recordSyncRun({
+      runId: 'run-ok-with-finished',
+      startedAt: '2026-04-01T09:00:00.000Z',
+      finishedAt: '2026-04-01T09:05:00.000Z',
+      status: 'succeeded',
+      pillarsChecked: 6,
+      tasksAdded: 2,
+      tasksUpdated: 1,
+      tasksCompleted: 0,
+      factsAdded: 0,
+      factsUpdated: 0,
+      factsCompleted: 0,
+      redactionCount: 0,
+      notebookStates: []
+    });
+
+    await syncRepo.recordSyncRun({
+      runId: 'run-newer-failed-auth',
+      startedAt: '2026-04-01T10:00:00.000Z',
+      finishedAt: '2026-04-01T10:01:00.000Z',
+      status: 'failed_auth',
+      pillarsChecked: 0,
+      tasksAdded: 0,
+      tasksUpdated: 0,
+      tasksCompleted: 0,
+      factsAdded: 0,
+      factsUpdated: 0,
+      factsCompleted: 0,
+      redactionCount: 0,
+      errorSummary: 'NotebookLM authentication expired.',
+      remediationHint: 'Run nlm auth refresh or nlm login.',
+      notebookStates: []
+    });
+
+    const latestSuccessful = await syncRepo.findLatestSuccessfulSyncRun();
+    expect(latestSuccessful?.runId).toBe('run-ok-with-finished');
+  });
 });

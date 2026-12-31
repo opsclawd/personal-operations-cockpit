@@ -8,6 +8,7 @@ import {
   PillarStatusBriefDtoSchema,
   ReferenceFactDtoSchema,
   SyncDeltaEnvelopeSchema,
+  SyncHealthBannerDtoSchema,
   SyncRunRecordDtoSchema,
   TaskDtoSchema,
   WorkstationScheduleConfigDtoSchema
@@ -147,12 +148,96 @@ describe('@cockpit/contracts strict Zod schemas', () => {
       syncBanner: {
         state: 'healthy' as const,
         lastSyncedAt: SYNC_TS,
+        lastSuccessfulSyncAt: SYNC_TS,
+        stalenessMinutes: 0,
+        deltaSummary: {
+          pillarsChecked: 6,
+          tasksAdded: 1,
+          tasksUpdated: 2,
+          tasksCompleted: 0,
+          factsAdded: 0,
+          factsUpdated: 0,
+          factsCompleted: 0
+        },
         summaryText: 'Synced today.',
         remediationCommands: []
       }
     };
 
     expect(MorningViewDtoSchema.parse(validMorning)).toBeDefined();
+
+    // SyncHealthBannerDtoSchema conditional invariants
+    expect(
+      SyncHealthBannerDtoSchema.parse({
+        state: 'failed',
+        failureKind: 'failed_auth',
+        lastSyncedAt: SYNC_TS,
+        stalenessMinutes: 1500,
+        summaryText: 'Auth expired',
+        remediationCommands: ['nlm auth refresh', 'nlm login']
+      })
+    ).toMatchObject({ state: 'failed', failureKind: 'failed_auth' });
+
+    expect(
+      SyncHealthBannerDtoSchema.parse({
+        state: 'failed',
+        failureKind: 'failed_extraction',
+        lastSyncedAt: SYNC_TS,
+        stalenessMinutes: 60,
+        summaryText: 'Extraction failed',
+        pillarErrors: [{ pillar: 'auto', message: 'Timeout' }],
+        remediationCommands: []
+      })
+    ).toMatchObject({ state: 'failed', failureKind: 'failed_extraction' });
+
+    expect(() =>
+      SyncHealthBannerDtoSchema.parse({
+        state: 'failed',
+        lastSyncedAt: SYNC_TS,
+        stalenessMinutes: 60,
+        summaryText: 'Missing failureKind',
+        remediationCommands: []
+      })
+    ).toThrow();
+
+    expect(() =>
+      SyncHealthBannerDtoSchema.parse({
+        state: 'failed',
+        failureKind: 'failed_extraction',
+        lastSyncedAt: SYNC_TS,
+        stalenessMinutes: 60,
+        summaryText: 'Should not have auth commands',
+        remediationCommands: ['nlm auth refresh']
+      })
+    ).toThrow();
+
+    expect(() =>
+      SyncHealthBannerDtoSchema.parse({
+        state: 'failed',
+        failureKind: 'failed_auth',
+        lastSyncedAt: SYNC_TS,
+        stalenessMinutes: 60,
+        summaryText: 'Missing auth commands',
+        remediationCommands: []
+      })
+    ).toThrow();
+
+    expect(() =>
+      SyncHealthBannerDtoSchema.parse({
+        state: 'never_synced',
+        summaryText: 'Never synced',
+        deltaSummary: {
+          pillarsChecked: 6,
+          tasksAdded: 0,
+          tasksUpdated: 0,
+          tasksCompleted: 0,
+          factsAdded: 0,
+          factsUpdated: 0,
+          factsCompleted: 0
+        },
+        remediationCommands: []
+      })
+    ).toThrow();
 
     expect(() =>
       MorningViewDtoSchema.parse({
