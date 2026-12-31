@@ -172,6 +172,15 @@ export const SyncDeltaEnvelopeSchema = z
   })
   .strict();
 
+export const PillarSyncErrorDtoSchema = z
+  .object({
+    pillar: PillarSchema,
+    notebookId: z.string().trim().min(1).optional(),
+    errorCode: z.string().trim().min(1).optional(),
+    message: z.string().trim().min(1)
+  })
+  .strict();
+
 export const SyncRunRecordDtoSchema = z
   .object({
     runId: z.string().trim().min(1),
@@ -182,13 +191,60 @@ export const SyncRunRecordDtoSchema = z
     tasksAdded: z.number().int().nonnegative(),
     tasksUpdated: z.number().int().nonnegative(),
     tasksCompleted: z.number().int().nonnegative(),
-    factsUpserted: z.number().int().nonnegative(),
+    factsAdded: z.number().int().nonnegative(),
+    factsUpdated: z.number().int().nonnegative(),
+    factsCompleted: z.number().int().nonnegative(),
     redactionCount: z.number().int().nonnegative(),
     errorCode: z.string().trim().min(1).optional(),
     errorMessage: z.string().trim().min(1).optional(),
+    errorSummary: z.string().trim().min(1).optional(),
+    pillarErrors: z.array(PillarSyncErrorDtoSchema).optional(),
+    remediationHint: z.string().trim().min(1).optional(),
     notebookStates: z.array(NotebookSyncStateSchema)
   })
-  .strict();
+  .strict()
+  .superRefine((run, ctx) => {
+    if (run.status === 'running') {
+      if (run.finishedAt !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['finishedAt'],
+          message: 'Running SyncRun must not specify finishedAt'
+        });
+      }
+    } else {
+      if (run.finishedAt === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['finishedAt'],
+          message: `Completed SyncRun with status "${run.status}" must specify finishedAt`
+        });
+      } else if (Date.parse(run.finishedAt) < Date.parse(run.startedAt)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['finishedAt'],
+          message: 'SyncRun finishedAt must be >= startedAt'
+        });
+      }
+    }
+
+    if (run.status === 'failed_auth' || run.status === 'failed_extraction') {
+      if (!run.errorSummary) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['errorSummary'],
+          message: `Failed SyncRun with status "${run.status}" must specify errorSummary`
+        });
+      }
+      if (!run.remediationHint) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['remediationHint'],
+          message: `Failed SyncRun with status "${run.status}" must specify remediationHint`
+        });
+      }
+    }
+  });
 
 export const SyncFailureAlertDtoSchema = z
   .object({
@@ -215,6 +271,7 @@ export type TaskDeltaItemDto = z.infer<typeof TaskDeltaItemSchema>;
 export type ReferenceFactDeltaItemDto = z.infer<typeof ReferenceFactDeltaItemSchema>;
 export type PillarBriefDeltaDto = z.infer<typeof PillarBriefDeltaSchema>;
 export type SyncDeltaEnvelopeDto = z.infer<typeof SyncDeltaEnvelopeSchema>;
+export type PillarSyncErrorDto = z.infer<typeof PillarSyncErrorDtoSchema>;
 export type SyncRunRecordDto = z.infer<typeof SyncRunRecordDtoSchema>;
 export type SyncFailureAlertDto = z.infer<typeof SyncFailureAlertDtoSchema>;
 export type SecurityAlertDto = z.infer<typeof SecurityAlertDtoSchema>;

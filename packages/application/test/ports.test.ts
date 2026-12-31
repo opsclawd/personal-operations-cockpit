@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createPillarStatusBrief, createReferenceFact, createTask } from '@cockpit/domain';
-import type {
-  IAlertChannelPort,
-  IKnowledgeSourcePort,
-  IReferenceRepository,
-  ISyncRunRepository,
-  ITaskExtractorPort,
-  ITaskRepository
+import {
+  PruneSyncRunsUseCase,
+  type IAlertChannelPort,
+  type IKnowledgeSourcePort,
+  type IReferenceRepository,
+  type ISyncRunRepository,
+  type ITaskExtractorPort,
+  type ITaskRepository
 } from '../src/index.js';
 
 describe('@cockpit/application hexagonal port contracts', () => {
@@ -81,12 +82,21 @@ describe('@cockpit/application hexagonal port contracts', () => {
       })
     };
 
+    let prunedCutoff: string | undefined;
     const syncRepo: ISyncRunRepository = {
       findNotebookSyncState: async () => null,
       findAllNotebookSyncStates: async () => [],
       saveNotebookSyncState: async () => undefined,
       recordSyncRun: async () => undefined,
-      findLatestSyncRun: async () => null
+      findSyncRunById: async () => null,
+      listSyncRuns: async () => [],
+      findLatestSyncRun: async () => null,
+      pruneSyncRunsOlderThan: async (cutoff) => {
+        prunedCutoff = cutoff;
+        return 3;
+      },
+      acquireSyncLease: async () => ({ acquired: true, expiredStaleRunIds: [] }),
+      releaseSyncLease: async () => undefined
     };
 
     const alertChannel: IAlertChannelPort = {
@@ -98,6 +108,12 @@ describe('@cockpit/application hexagonal port contracts', () => {
     await expect(refRepo.findBriefByPillar('auto')).resolves.toEqual(brief);
     await expect(knowledgeSource.checkAuth()).resolves.toEqual({ authenticated: true });
     await expect(syncRepo.findLatestSyncRun()).resolves.toBeNull();
+    const pruneUseCase = new PruneSyncRunsUseCase(syncRepo);
+    await expect(pruneUseCase.execute('2026-04-01T12:00:00Z')).resolves.toEqual({
+      cutoff: '2026-01-01T12:00:00.000Z',
+      deletedCount: 3
+    });
+    expect(prunedCutoff).toBe('2026-01-01T12:00:00.000Z');
     expect(extractor).toBeDefined();
     expect(alertChannel).toBeDefined();
   });

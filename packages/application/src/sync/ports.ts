@@ -38,12 +38,26 @@ export interface ITaskExtractorPort {
   extractDelta(request: SyncExtractionRequestDto): Promise<SyncDeltaEnvelopeDto>;
 }
 
+export interface SyncLeaseAcquisitionResult {
+  readonly acquired: boolean;
+  readonly expiredStaleRunIds: readonly string[];
+}
+
 export interface ISyncRunRepository {
   findNotebookSyncState(notebookId: string): Promise<NotebookSyncState | null>;
   findAllNotebookSyncStates(): Promise<readonly NotebookSyncState[]>;
   saveNotebookSyncState(state: NotebookSyncState): Promise<void>;
   recordSyncRun(run: SyncRunRecordDto): Promise<void>;
+  findSyncRunById(runId: string): Promise<SyncRunRecordDto | null>;
+  listSyncRuns(limit?: number): Promise<readonly SyncRunRecordDto[]>;
   findLatestSyncRun(): Promise<SyncRunRecordDto | null>;
+  pruneSyncRunsOlderThan(cutoff: IsoDateTimeString): Promise<number>;
+  acquireSyncLease(
+    runId: string,
+    now: IsoDateTimeString,
+    staleTimeoutMinutes?: number
+  ): Promise<SyncLeaseAcquisitionResult>;
+  releaseSyncLease(runId: string): Promise<void>;
 }
 
 export interface IAlertChannelPort {

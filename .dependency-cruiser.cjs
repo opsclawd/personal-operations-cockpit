@@ -91,6 +91,18 @@ module.exports = {
       }
     },
     {
+      name: 'no-inner-layer-depends-on-composition',
+      comment:
+        'Only composition root may wire outer layers; inner layers must not depend on composition.',
+      severity: 'error',
+      from: {
+        path: '^packages/(domain|contracts|application|infrastructure|presentation)/'
+      },
+      to: {
+        path: '^packages/composition/'
+      }
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       from: {},

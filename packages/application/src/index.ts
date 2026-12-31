@@ -3,6 +3,7 @@ import { createCockpitHealthSummary, type CockpitHealthSummary } from '@cockpit/
 export * from './tasks/ports.js';
 export * from './reference/ports.js';
 export * from './sync/ports.js';
+export * from './sync/prune-sync-runs.js';
 
 export interface ICoreRepository {
   ping(): Promise<boolean>;
