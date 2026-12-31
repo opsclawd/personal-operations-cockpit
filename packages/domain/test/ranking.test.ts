@@ -52,11 +52,11 @@ describe('deterministic ranking, caps, 14-day lists, chase lists, and neglected-
 
     const doFirst = selectDoTheseFirstTasks(tasks, TODAY);
     expect(doFirst.map((t) => t.id)).toEqual([
-      'TSK-001',
       'TSK-003',
-      'TSK-002',
       'TSK-004',
-      'TSK-005'
+      'TSK-005',
+      'TSK-006',
+      'TSK-007'
     ]);
     expect(doFirst.some((t) => t.owner !== 'me')).toBe(false);
 
@@ -128,5 +128,28 @@ describe('deterministic ranking, caps, 14-day lists, chase lists, and neglected-
 
     expect(relocation?.isNeglected).toBe(true);
     expect(relocation?.statusLine).toBe('Nothing due soon. No open backlog tasks.');
+  });
+
+  it('orders Do these first by priority (P1 first), then overdue status, then earliest due date, excluding waiting_on', () => {
+    const tasks = [
+      makeTask('TSK-001', { priority: 'P2', dueDate: '2026-01-05' }), // P2 overdue
+      makeTask('TSK-002', { priority: 'P1', dueDate: '2026-01-12' }), // P1 upcoming
+      makeTask('TSK-003', { priority: 'P1', dueDate: '2026-01-08' }), // P1 overdue
+      makeTask('TSK-004', { priority: 'P1', owner: 'waiting_on:Lawyer', dueDate: '2026-01-07' }), // P1 overdue waiting_on -> excluded
+      makeTask('TSK-005', { priority: 'P1' }), // P1 undated
+      makeTask('TSK-006', { priority: 'P3', dueDate: '2026-01-04' }), // P3 overdue
+      makeTask('TSK-007', { priority: 'P1', dueDate: '2026-01-10' }), // P1 today
+      makeTask('TSK-008', { priority: 'P2', dueDate: '2026-01-11' }) // P2 upcoming
+    ];
+
+    const doFirst = selectDoTheseFirstTasks(tasks, TODAY);
+    expect(doFirst.map((t) => t.id)).toEqual([
+      'TSK-003', // P1 overdue
+      'TSK-007', // P1 today
+      'TSK-002', // P1 upcoming
+      'TSK-005', // P1 undated
+      'TSK-001'  // P2 overdue
+    ]);
+    expect(doFirst.some((t) => t.id === 'TSK-004')).toBe(false);
   });
 });

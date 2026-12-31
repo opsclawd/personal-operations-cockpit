@@ -1,3 +1,23 @@
+import { toCalendarDateInTimeZone, type Pillar } from '@cockpit/domain';
+
+export const PILLAR_DESCRIPTIONS: Record<Pillar, string> = {
+  manotick: 'Home purchase and setup',
+  brockville: 'Facility operations',
+  auto: 'Export and vehicle flips',
+  relocation: 'Family move',
+  'prop-mgmt': 'Property software',
+  personal: 'Admin, tax, holding corp'
+};
+
+export function serializeJsonForHtml(value: unknown): string {
+  return JSON.stringify(value)
+    .replaceAll('<', '\\u003c')
+    .replaceAll('>', '\\u003e')
+    .replaceAll('&', '\\u0026')
+    .replaceAll('\u2028', '\\u2028')
+    .replaceAll('\u2029', '\\u2029');
+}
+
 export function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
@@ -117,4 +137,50 @@ export function extractDelegateLabel(owner: string): string {
     return name.length > 0 ? `Waiting on: ${name}` : 'Waiting on: Delegate';
   }
   return owner;
+}
+
+export function formatRelativeDueLabel(
+  dueDate: string | undefined,
+  todayLocal: string
+): { readonly dateText: string; readonly relativeText: string; readonly isOverdue: boolean } {
+  if (!dueDate) {
+    return { dateText: 'No date', relativeText: '', isOverdue: false };
+  }
+  const todayMs = Date.parse(`${todayLocal}T00:00:00Z`);
+  const dueMs = Date.parse(`${dueDate}T00:00:00Z`);
+  const diffDays = Math.round((dueMs - todayMs) / 86_400_000);
+  const dateText = formatCalendarDateShort(dueDate);
+
+  if (diffDays < 0) {
+    const abs = Math.abs(diffDays);
+    return {
+      dateText,
+      relativeText: `${abs} day${abs === 1 ? '' : 's'} late`,
+      isOverdue: true
+    };
+  }
+  if (diffDays === 0) {
+    return { dateText, relativeText: 'today', isOverdue: false };
+  }
+  if (diffDays === 1) {
+    return { dateText, relativeText: 'tomorrow', isOverdue: false };
+  }
+  return {
+    dateText,
+    relativeText: `in ${diffDays} days`,
+    isOverdue: false
+  };
+}
+
+export function formatClosedBySyncTimestamp(
+  isoDateTime: string,
+  todayLocal: string,
+  timeZone: string
+): string {
+  const completedLocal = toCalendarDateInTimeZone(isoDateTime, timeZone);
+  const timeStr = formatTimeOnly(isoDateTime, timeZone);
+  if (completedLocal === todayLocal) {
+    return `Closed by sync, today at ${timeStr}`;
+  }
+  return `Closed by sync, ${formatCalendarDateShort(completedLocal)} at ${timeStr}`;
 }

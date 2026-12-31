@@ -345,6 +345,17 @@ export class GetHandledViewUseCase {
     const dismissed = tasks.filter((t) => t.status === 'dismissed');
     const merged = tasks.filter((t) => t.status === 'merged');
 
+    const titleById = new Map<string, string>(tasks.map((t) => [t.id, t.title]));
+    const mergedParentTitles: Record<string, string> = {};
+    for (const task of merged) {
+      if (task.mergedIntoTaskId !== undefined) {
+        const parentTitle = titleById.get(task.mergedIntoTaskId);
+        if (parentTitle !== undefined) {
+          mergedParentTitles[task.mergedIntoTaskId] = parentTitle;
+        }
+      }
+    }
+
     const syncBanner = await buildSyncHealthBanner(
       this.syncRunRepository,
       now,
@@ -358,6 +369,7 @@ export class GetHandledViewUseCase {
       done: done.map(toTaskDto),
       dismissed: dismissed.map(toTaskDto),
       merged: merged.map(toTaskDto),
+      mergedParentTitles,
       syncBanner
     };
   }

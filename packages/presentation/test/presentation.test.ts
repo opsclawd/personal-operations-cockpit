@@ -15,6 +15,8 @@ import {
   type ITaskRepository
 } from '@cockpit/application';
 import type {
+  AllTasksViewDto,
+  HandledViewDto,
   MorningViewDto,
   ReferenceViewDto,
   SyncHealthBannerDto,
@@ -34,7 +36,9 @@ import {
 import {
   COCKPIT_CLIENT_JS,
   createCockpitDashboardRoutes,
+  renderAllTasksMain,
   renderCockpitShell,
+  renderHandledMain,
   renderMorningMain,
   renderReferenceMain,
   renderSyncHealthBanner
@@ -548,5 +552,286 @@ describe('Presentation layer rendering, client script, and HTTP route dispatch',
     });
     expect(editArchived.statusCode).toBe(409);
     expect((await refRepo.findFactById('REF-001'))?.value).toBe('$50k');
+  });
+
+  it('renders Loading, Empty, Error, and Success states for All tasks and Handled views and enforces NEG-1 & safe error boundaries', async () => {
+    const NOW = '2025-12-28T10:42:00.000Z';
+    const NB = [
+      { notebookId: 'nb-1', notebookName: 'Manotick' },
+      { notebookId: 'nb-2', notebookName: 'Legal' }
+    ];
+    const neverSyncedBanner: SyncHealthBannerDto = {
+      state: 'never_synced',
+      summaryText: 'No notebook sync runs recorded yet.',
+      remediationCommands: []
+    };
+
+    // Loading & Error states
+    expect(renderAllTasksMain({ kind: 'loading' }, 'America/Toronto')).toContain('aria-busy="true"');
+    expect(renderHandledMain({ kind: 'loading' }, 'America/Toronto')).toContain('aria-busy="true"');
+    const tasksErr = renderAllTasksMain({ kind: 'error', message: 'Failed' }, 'America/Toronto');
+    expect(tasksErr).toContain('role="alert"');
+    expect(tasksErr).toContain('data-retry-path="/tasks"');
+    const handledErr = renderHandledMain({ kind: 'error', message: 'Failed' }, 'America/Toronto');
+    expect(handledErr).toContain('role="alert"');
+    expect(handledErr).toContain('data-retry-path="/handled"');
+
+    // Empty states
+    const emptyTasksDto: AllTasksViewDto = {
+      generatedAt: NOW,
+      needsReviewCount: 0,
+      doTheseFirst: [],
+      dueWithin14Days: [],
+      openTasks: [],
+      mergeCandidates: [],
+      syncBanner: neverSyncedBanner
+    };
+    expect(renderAllTasksMain({ kind: 'success', data: emptyTasksDto }, 'America/Toronto')).toContain(
+      'data-tasks-state="empty"'
+    );
+
+    const emptyHandledDto: HandledViewDto = {
+      generatedAt: NOW,
+      needsReviewCount: 0,
+      snoozed: [],
+      done: [],
+      dismissed: [],
+      merged: [],
+      mergedParentTitles: {},
+      syncBanner: neverSyncedBanner
+    };
+    expect(renderHandledMain({ kind: 'success', data: emptyHandledDto }, 'America/Toronto')).toContain(
+      'data-handled-state="empty"'
+    );
+
+    // Success states with provenance, locks, delegation, and mergedParentTitles
+    const tasksSuccessDto: AllTasksViewDto = {
+      generatedAt: NOW,
+      needsReviewCount: 1,
+      doTheseFirst: [
+        {
+          id: 'TSK-001',
+          title: 'Confirm container',
+          subtopic: 'Export logistics',
+          priority: 'P1',
+          primaryPillar: 'auto',
+          owner: 'me',
+          status: 'open',
+          dueDate: '2025-12-26',
+          aliases: [],
+          lockedFields: ['priority'],
+          sourceNotebooks: NB,
+          needsReview: false,
+          lastSyncedAt: NOW
+        }
+      ],
+      dueWithin14Days: [],
+      openTasks: [
+        {
+          id: 'TSK-001',
+          title: 'Confirm container',
+          subtopic: 'Export logistics',
+          priority: 'P1',
+          primaryPillar: 'auto',
+          owner: 'me',
+          status: 'open',
+          dueDate: '2025-12-26',
+          aliases: [],
+          lockedFields: ['priority'],
+          sourceNotebooks: NB,
+          needsReview: false,
+          lastSyncedAt: NOW
+        }
+      ],
+      mergeCandidates: [],
+      syncBanner: neverSyncedBanner
+    };
+    const tasksSuccessHtml = renderAllTasksMain(
+      { kind: 'success', data: tasksSuccessDto },
+      'America/Toronto'
+    );
+    expect(tasksSuccessHtml).toContain('data-tasks-state="success"');
+    expect(tasksSuccessHtml).toContain('Do these first');
+    expect(tasksSuccessHtml).toContain('Due by Sun 11 Jan');
+    expect(tasksSuccessHtml).toContain('+1');
+    expect(tasksSuccessHtml).toContain('🔒');
+    expect(tasksSuccessHtml).toContain('View brief →');
+    expect(tasksSuccessHtml).not.toContain('Pin task');
+
+    // Combined needsReview + pillar/owner filters scope Acknowledge all to visible filteredTasks
+    const multiReviewDto: AllTasksViewDto = {
+      ...tasksSuccessDto,
+      needsReviewCount: 2,
+      openTasks: [
+        {
+          ...tasksSuccessDto.openTasks[0],
+          id: 'TSK-010',
+          primaryPillar: 'manotick',
+          owner: 'me',
+          needsReview: true
+        },
+        {
+          ...tasksSuccessDto.openTasks[0],
+          id: 'TSK-011',
+          primaryPillar: 'auto',
+          owner: 'waiting_on:Alex',
+          needsReview: true
+        }
+      ]
+    };
+    const filteredAckHtml = renderAllTasksMain(
+      { kind: 'success', data: multiReviewDto },
+      'America/Toronto',
+      { pillar: 'manotick', owner: 'me', needsReview: true }
+    );
+    expect(filteredAckHtml).toContain('data-task-ids="TSK-010"');
+    expect(filteredAckHtml).toContain('Acknowledge all (1)');
+    expect(filteredAckHtml).not.toContain('data-task-id="TSK-011"');
+
+    const emptyFilteredAckHtml = renderAllTasksMain(
+      { kind: 'success', data: multiReviewDto },
+      'America/Toronto',
+      { pillar: 'personal', needsReview: true }
+    );
+    expect(emptyFilteredAckHtml).toContain('All newly synced items have been reviewed.');
+    expect(emptyFilteredAckHtml).not.toContain('data-triage-action="acknowledge-all"');
+
+    const handledSuccessDto: HandledViewDto = {
+      generatedAt: NOW,
+      needsReviewCount: 0,
+      snoozed: [],
+      done: [
+        {
+          id: 'TSK-010',
+          title: 'Pay storage invoice',
+          subtopic: 'Export logistics',
+          priority: 'P2',
+          primaryPillar: 'auto',
+          owner: 'me',
+          status: 'done',
+          completedAt: '2025-12-28T05:42:00.000Z',
+          completionSource: 'sync',
+          aliases: [],
+          lockedFields: [],
+          sourceNotebooks: NB,
+          needsReview: false,
+          lastSyncedAt: NOW
+        }
+      ],
+      dismissed: [],
+      merged: [
+        {
+          id: 'TSK-011',
+          title: 'Duplicate container follow-up',
+          priority: 'P2',
+          primaryPillar: 'auto',
+          owner: 'me',
+          status: 'merged',
+          mergedIntoTaskId: 'TSK-001',
+          aliases: [],
+          lockedFields: [],
+          sourceNotebooks: NB,
+          needsReview: false,
+          lastSyncedAt: NOW
+        }
+      ],
+      mergedParentTitles: { 'TSK-001': 'Confirm container' },
+      syncBanner: neverSyncedBanner
+    };
+    const handledSuccessHtml = renderHandledMain(
+      { kind: 'success', data: handledSuccessDto },
+      'America/Toronto'
+    );
+    expect(handledSuccessHtml).toContain('Closed by sync, today at 00:42');
+    expect(handledSuccessHtml).toContain('Merged into: Confirm container');
+
+    // Safe 500 error boundaries & NEG-1 invalid triage commands
+    const taskRepo = new FakeTaskRepo([
+      createTask({
+        id: 'TSK-001',
+        title: 'Open task',
+        priority: 'P1',
+        primaryPillar: 'manotick',
+        owner: 'me',
+        sourceNotebooks: NB,
+        lastSyncedAt: NOW
+      }),
+      createTask({
+        id: 'TSK-002',
+        title: 'Dismissed task',
+        priority: 'P2',
+        primaryPillar: 'manotick',
+        owner: 'me',
+        status: 'dismissed',
+        dismissedAt: NOW,
+        sourceNotebooks: NB,
+        lastSyncedAt: NOW
+      })
+    ]);
+    const refRepo = new FakeRefRepo();
+    const syncRepo = new FakeSyncRepo();
+    const undoStore = new InMemoryTriageUndoStore(5_000);
+    const failingTasksUseCase = {
+      execute: async () => {
+        throw new Error('ECONNREFUSED postgres://secret-tasks');
+      }
+    } as unknown as GetAllTasksViewUseCase;
+    const failingHandledUseCase = {
+      execute: async () => {
+        throw new Error('ECONNREFUSED postgres://secret-handled');
+      }
+    } as unknown as GetHandledViewUseCase;
+
+    const dispatch = createCockpitDashboardRoutes({
+      healthUseCase: new GetCockpitHealthUseCase({ ping: async () => true }),
+      syncRunRepository: syncRepo,
+      allTasksViewUseCase: failingTasksUseCase,
+      handledViewUseCase: failingHandledUseCase,
+      triageCommandUseCase: new ExecuteCockpitTriageCommandUseCase(
+        new TaskLifecycleCommandHandler(taskRepo, undoStore),
+        new TaskMergeHandler(taskRepo),
+        new ReferenceFactCommandHandler(refRepo)
+      ),
+      timeZone: 'America/Toronto',
+      now: () => NOW
+    });
+
+    const tasksErrRes = await dispatch('GET', '/tasks');
+    expect(tasksErrRes.statusCode).toBe(500);
+    expect(tasksErrRes.body).toContain('Unable to load All tasks right now.');
+    expect(tasksErrRes.body).not.toContain('secret-tasks');
+
+    const handledErrRes = await dispatch('GET', '/handled');
+    expect(handledErrRes.statusCode).toBe(500);
+    expect(handledErrRes.body).toContain('Unable to load Handled tasks right now.');
+    expect(handledErrRes.body).not.toContain('secret-handled');
+
+    const selfMerge = await dispatch('POST', '/api/triage', {
+      body: JSON.stringify({
+        type: 'MERGE_TASK',
+        sourceTaskId: 'TSK-001',
+        targetTaskId: 'TSK-001'
+      })
+    });
+    expect(selfMerge.statusCode).toBe(409);
+
+    const invalidOwner = await dispatch('POST', '/api/triage', {
+      body: JSON.stringify({
+        type: 'UPDATE_TASK_FIELDS',
+        taskId: 'TSK-001',
+        owner: 'invalid_owner'
+      })
+    });
+    expect(invalidOwner.statusCode).toBe(400);
+
+    const mergeIntoDismissed = await dispatch('POST', '/api/triage', {
+      body: JSON.stringify({
+        type: 'MERGE_TASK',
+        sourceTaskId: 'TSK-001',
+        targetTaskId: 'TSK-002'
+      })
+    });
+    expect(mergeIntoDismissed.statusCode).toBe(409);
+    expect((await taskRepo.findById('TSK-001'))?.status).toBe('open');
   });
 });

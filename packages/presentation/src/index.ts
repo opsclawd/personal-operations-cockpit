@@ -28,7 +28,9 @@ import {
 import {
   renderAllTasksMain,
   renderHandledMain,
-  type AllTasksFilterParams
+  type AllTasksFilterParams,
+  type AllTasksRenderState,
+  type HandledRenderState
 } from './views/secondary-views.js';
 import { renderCockpitShell, type CockpitTabId } from './views/shell.js';
 import { renderSyncHealthBanner } from './views/sync-banner.js';
@@ -44,7 +46,9 @@ export { renderSyncHealthBanner } from './views/sync-banner.js';
 export {
   renderAllTasksMain,
   renderHandledMain,
-  type AllTasksFilterParams
+  type AllTasksFilterParams,
+  type AllTasksRenderState,
+  type HandledRenderState
 } from './views/secondary-views.js';
 export { COCKPIT_CSS } from './styles/cockpit-css.js';
 export { COCKPIT_CLIENT_JS } from './client/cockpit-client.js';
@@ -97,10 +101,16 @@ function htmlResponse(statusCode: number, html: string): CockpitDashboardRouteRe
 function parseTasksFilterParams(searchParams: URLSearchParams): AllTasksFilterParams {
   const needsReview = searchParams.get('needsReview') === 'true';
   const pillar = searchParams.get('pillar') ?? undefined;
+  const rawOwner = searchParams.get('owner');
+  const owner =
+    rawOwner === 'me' || rawOwner === 'waiting_on' || rawOwner === 'all'
+      ? rawOwner
+      : undefined;
   const highlight = searchParams.get('highlight') ?? undefined;
   return {
     needsReview,
     ...(pillar ? { pillar } : {}),
+    ...(owner ? { owner } : {}),
     ...(highlight ? { highlight } : {})
   };
 }
@@ -114,6 +124,10 @@ function parseReferenceFilterParams(searchParams: URLSearchParams): ReferenceFil
 
 const SAFE_REFERENCE_ERROR_MESSAGE =
   'Unable to load Reference data right now. Please try again.';
+const SAFE_TASKS_ERROR_MESSAGE =
+  'Unable to load All tasks right now. Please try again.';
+const SAFE_HANDLED_ERROR_MESSAGE =
+  'Unable to load Handled tasks right now. Please try again.';
 
 interface RenderedViewBundle {
   readonly activeTab: CockpitTabId;
@@ -160,12 +174,13 @@ async function renderViewBundle(
       return null;
     }
     const data = await deps.allTasksViewUseCase.execute(queryInput);
+    const state: AllTasksRenderState = { kind: 'success', data };
     return {
       activeTab: 'tasks',
       generatedAt: data.generatedAt,
       needsReviewCount: data.needsReviewCount,
       syncBanner: data.syncBanner,
-      mainHtml: renderAllTasksMain(data, timeZone, parseTasksFilterParams(searchParams)),
+      mainHtml: renderAllTasksMain(state, timeZone, parseTasksFilterParams(searchParams)),
       title: 'All tasks — Personal Operations Cockpit'
     };
   }
@@ -191,12 +206,13 @@ async function renderViewBundle(
       return null;
     }
     const data = await deps.handledViewUseCase.execute(queryInput);
+    const state: HandledRenderState = { kind: 'success', data };
     return {
       activeTab: 'handled',
       generatedAt: data.generatedAt,
       needsReviewCount: data.needsReviewCount,
       syncBanner: data.syncBanner,
-      mainHtml: renderHandledMain(data, timeZone),
+      mainHtml: renderHandledMain(state, timeZone),
       title: 'Handled — Personal Operations Cockpit'
     };
   }
@@ -271,14 +287,18 @@ export function createCockpitDashboardRoutes(
     }
 
     if (method === 'GET' && pathname === '/api/views/tasks' && deps.allTasksViewUseCase) {
-      const data = await deps.allTasksViewUseCase.execute({
-        now: nowIso,
-        timeZone,
-        ...(deps.staleThresholdMinutes !== undefined
-          ? { staleThresholdMinutes: deps.staleThresholdMinutes }
-          : {})
-      });
-      return jsonResponse(200, data);
+      try {
+        const data = await deps.allTasksViewUseCase.execute({
+          now: nowIso,
+          timeZone,
+          ...(deps.staleThresholdMinutes !== undefined
+            ? { staleThresholdMinutes: deps.staleThresholdMinutes }
+            : {})
+        });
+        return jsonResponse(200, data);
+      } catch {
+        return jsonResponse(500, { error: SAFE_TASKS_ERROR_MESSAGE });
+      }
     }
 
     if (method === 'GET' && pathname === '/api/views/reference' && deps.referenceViewUseCase) {
@@ -297,14 +317,18 @@ export function createCockpitDashboardRoutes(
     }
 
     if (method === 'GET' && pathname === '/api/views/handled' && deps.handledViewUseCase) {
-      const data = await deps.handledViewUseCase.execute({
-        now: nowIso,
-        timeZone,
-        ...(deps.staleThresholdMinutes !== undefined
-          ? { staleThresholdMinutes: deps.staleThresholdMinutes }
-          : {})
-      });
-      return jsonResponse(200, data);
+      try {
+        const data = await deps.handledViewUseCase.execute({
+          now: nowIso,
+          timeZone,
+          ...(deps.staleThresholdMinutes !== undefined
+            ? { staleThresholdMinutes: deps.staleThresholdMinutes }
+            : {})
+        });
+        return jsonResponse(200, data);
+      } catch {
+        return jsonResponse(500, { error: SAFE_HANDLED_ERROR_MESSAGE });
+      }
     }
 
     if (method === 'GET' && pathname === '/api/fragment') {
@@ -411,6 +435,48 @@ export function createCockpitDashboardRoutes(
                 timeZone
               ),
               title: 'Reference — Personal Operations Cockpit'
+            })
+          );
+        }
+        if (pathname === '/tasks') {
+          return htmlResponse(
+            500,
+            renderCockpitShell({
+              activeTab: 'tasks',
+              generatedAt: nowIso,
+              timeZone,
+              needsReviewCount: 0,
+              syncBanner: {
+                state: 'never_synced',
+                summaryText: 'Sync status unavailable.',
+                remediationCommands: []
+              },
+              mainHtml: renderAllTasksMain(
+                { kind: 'error', message: SAFE_TASKS_ERROR_MESSAGE },
+                timeZone
+              ),
+              title: 'All tasks — Personal Operations Cockpit'
+            })
+          );
+        }
+        if (pathname === '/handled') {
+          return htmlResponse(
+            500,
+            renderCockpitShell({
+              activeTab: 'handled',
+              generatedAt: nowIso,
+              timeZone,
+              needsReviewCount: 0,
+              syncBanner: {
+                state: 'never_synced',
+                summaryText: 'Sync status unavailable.',
+                remediationCommands: []
+              },
+              mainHtml: renderHandledMain(
+                { kind: 'error', message: SAFE_HANDLED_ERROR_MESSAGE },
+                timeZone
+              ),
+              title: 'Handled — Personal Operations Cockpit'
             })
           );
         }
