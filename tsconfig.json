@@ -6,6 +6,7 @@
     { "path": "packages/application" },
     { "path": "packages/infrastructure" },
     { "path": "packages/presentation" },
-    { "path": "packages/composition" }
+    { "path": "packages/composition" },
+    { "path": "apps/sync-worker" }
   ]
 }

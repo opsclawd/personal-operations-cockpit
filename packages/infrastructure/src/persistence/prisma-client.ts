@@ -1,5 +1,11 @@
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import type { ICoreRepository } from '@cockpit/application';
+
+export type PrismaExecutor = PrismaClient | Prisma.TransactionClient;
+
+export function isPrismaClient(executor: PrismaExecutor): executor is PrismaClient {
+  return '$transaction' in executor && typeof executor.$transaction === 'function';
+}
 
 export function createPrismaClient(databaseUrl?: string): PrismaClient {
   if (databaseUrl !== undefined && databaseUrl.trim().length > 0) {

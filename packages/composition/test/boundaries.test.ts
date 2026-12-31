@@ -85,4 +85,30 @@ describe('Single-operator architecture & boundary assertions', () => {
     expect(nlmAdapterSrc).toContain('--new-conversation');
     expect(nlmAdapterSrc).not.toMatch(/execReadOnlyNlm\(\[\s*['"](?:create|delete|add|update|remove|rename|share|upload|note)['"]/);
   });
+
+  it('enforces transactional-pillar-isolation, zero-secret-persistence-policy, and sync-worker CLI boundaries', () => {
+    const packagesRoot = resolve(import.meta.dirname, '../..');
+    const repoRoot = resolve(packagesRoot, '..');
+
+    const syncWorkerFiles = collectTsFiles(join(repoRoot, 'apps/sync-worker/src'));
+    for (const file of syncWorkerFiles) {
+      const content = readFileSync(file, 'utf8');
+      expect(content).not.toContain('@prisma/client');
+      expect(content).not.toContain('@cockpit/infrastructure');
+    }
+
+    const orchestratorSrc = readFileSync(
+      join(packagesRoot, 'application/src/sync-pipeline/orchestrate-delta-sync.ts'),
+      'utf8'
+    );
+    expect(orchestratorSrc).toContain('runInTransaction');
+    expect(orchestratorSrc).toContain('redactSecrets');
+    expect(orchestratorSrc).toContain('redactSyncDeltaEnvelope');
+
+    const preflightSrc = readFileSync(
+      join(packagesRoot, 'application/src/sync/preflight-auth.ts'),
+      'utf8'
+    );
+    expect(preflightSrc).toContain('redactSecrets');
+  });
 });

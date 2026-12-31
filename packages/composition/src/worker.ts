@@ -1,5 +1,6 @@
 import {
   CollectChangedNotebooksUseCase,
+  OrchestrateDeltaSyncUseCase,
   PruneSyncRunsUseCase,
   RunSyncPreflightAuthUseCase,
   type CollectChangedNotebooksInput,
@@ -8,14 +9,17 @@ import {
   type ICoreRepository,
   type IKnowledgeSourcePort,
   type IReferenceRepository,
+  type ISyncLogger,
   type ISyncRunRepository,
   type ITaskExtractorPort,
   type ITaskRepository,
+  type OrchestrateDeltaSyncInput,
+  type OrchestrateDeltaSyncResult,
   type PruneSyncRunsResult,
   type RunSyncPreflightAuthInput,
   type RunSyncPreflightAuthResult
 } from '@cockpit/application';
-import type { IsoDateTimeString } from '@cockpit/domain';
+import type { IsoDateTimeString, NotebookPillarMapping } from '@cockpit/domain';
 import {
   AgyCliExtractorAdapter,
   CompositeAlertChannelAdapter,
@@ -27,6 +31,7 @@ import {
   PrismaDashboardAlertStore,
   PrismaReferenceRepository,
   PrismaSyncRunRepository,
+  PrismaSyncTransactionManager,
   PrismaTaskRepository,
   runPgDumpBackup,
   WebhookAlertAdapter,
@@ -40,7 +45,10 @@ export interface WorkerCompositionRootOptions {
   readonly knowledgeSource?: IKnowledgeSourcePort;
   readonly taskExtractor?: ITaskExtractorPort;
   readonly alertChannel?: IAlertChannelPort;
+  readonly fallbackPillarMap?: NotebookPillarMapping;
   readonly now?: () => IsoDateTimeString;
+  readonly timeZone?: string;
+  readonly logger?: ISyncLogger;
 }
 
 export interface WorkerCompositionRoot {
@@ -61,6 +69,7 @@ export interface WorkerCompositionRoot {
   collectChangedNotebooks(
     input: CollectChangedNotebooksInput
   ): Promise<CollectChangedNotebooksResult>;
+  runSyncPipeline(input: OrchestrateDeltaSyncInput): Promise<OrchestrateDeltaSyncResult>;
   pruneExpiredSyncRuns(
     now: IsoDateTimeString,
     retentionDays?: number
@@ -90,18 +99,22 @@ export function createWorkerCompositionRoot(
     options.alertChannel ??
     new CompositeAlertChannelAdapter([dashboardBannerAdapter, webhookAlertAdapter]);
 
+  const fallbackPillarMap =
+    options.fallbackPillarMap ?? parseNotebookPillarMappingFromEnv(env);
+
   const knowledgeSource: IKnowledgeSourcePort =
     options.knowledgeSource ??
     new NlmCliAdapter({
       binary: env.NLM_CLI_BINARY,
       chromeProfileDir: env.NLM_CHROME_PROFILE_DIR,
-      fallbackPillarMap: parseNotebookPillarMappingFromEnv(env),
+      fallbackPillarMap,
       now: options.now
     });
 
   const taskExtractor: ITaskExtractorPort =
     options.taskExtractor ?? new AgyCliExtractorAdapter({ env });
 
+  const transactionManager = new PrismaSyncTransactionManager(prisma);
   const pruneSyncRunsUseCase = new PruneSyncRunsUseCase(syncRunRepository);
   const runSyncPreflightAuthUseCase = new RunSyncPreflightAuthUseCase({
     knowledgeSource,
@@ -112,6 +125,19 @@ export function createWorkerCompositionRoot(
   const collectChangedNotebooksUseCase = new CollectChangedNotebooksUseCase({
     knowledgeSource,
     now: options.now
+  });
+  const orchestrateDeltaSyncUseCase = new OrchestrateDeltaSyncUseCase({
+    knowledgeSource,
+    taskExtractor,
+    taskRepository,
+    referenceRepository,
+    syncRunRepository,
+    alertChannel,
+    transactionManager,
+    fallbackPillarMap,
+    now: options.now,
+    timeZone: options.timeZone,
+    logger: options.logger
   });
 
   return {
@@ -135,6 +161,9 @@ export function createWorkerCompositionRoot(
       input: CollectChangedNotebooksInput
     ): Promise<CollectChangedNotebooksResult> {
       return collectChangedNotebooksUseCase.execute(input);
+    },
+    runSyncPipeline(input: OrchestrateDeltaSyncInput): Promise<OrchestrateDeltaSyncResult> {
+      return orchestrateDeltaSyncUseCase.execute(input);
     },
     pruneExpiredSyncRuns(
       now: IsoDateTimeString,

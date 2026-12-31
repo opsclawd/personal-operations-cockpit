@@ -1,5 +1,6 @@
 import {
   createNotebookSyncState,
+  parsePillar,
   resolveNotebookPillar,
   shouldSkipUnchangedNotebook,
   type IsoDateTimeString,
@@ -21,6 +22,8 @@ export interface CollectChangedNotebooksDependencies {
 export interface CollectChangedNotebooksInput {
   readonly persistedStates: readonly NotebookSyncState[];
   readonly fallbackPillarMap?: NotebookPillarMapping;
+  readonly targetPillar?: Pillar;
+  readonly descriptors?: readonly KnowledgeNotebookDescriptor[];
 }
 
 export interface ChangedNotebookItem {
@@ -65,11 +68,16 @@ export class CollectChangedNotebooksUseCase {
   }
 
   async execute(input: CollectChangedNotebooksInput): Promise<CollectChangedNotebooksResult> {
+    const targetPillar =
+      input.targetPillar !== undefined
+        ? parsePillar(input.targetPillar, 'targetPillar')
+        : undefined;
     const previousById = new Map<string, NotebookSyncState>(
       input.persistedStates.map((state) => [state.notebookId, state])
     );
 
-    const descriptors = await this.knowledgeSource.listNotebooks();
+    const descriptors =
+      input.descriptors ?? (await this.knowledgeSource.listNotebooks());
     const changed: ChangedNotebookItem[] = [];
     const skipped: SkippedNotebookItem[] = [];
     const nextStates: NotebookSyncState[] = [];
@@ -78,6 +86,9 @@ export class CollectChangedNotebooksUseCase {
     for (const descriptor of descriptors) {
       const previousState = previousById.get(descriptor.notebookId);
       const descriptorPillar = resolveDescriptorPillar(descriptor, input.fallbackPillarMap);
+      if (targetPillar !== undefined && descriptorPillar !== targetPillar) {
+        continue;
+      }
 
       if (descriptor.updatedAt !== undefined && previousState !== undefined) {
         const timestampMatches = previousState.updatedAt === descriptor.updatedAt;

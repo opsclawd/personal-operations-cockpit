@@ -11,6 +11,10 @@ export * from './sync/ports.js';
 export * from './sync/prune-sync-runs.js';
 export * from './sync/preflight-auth.js';
 export * from './sync/collect-changed-notebooks.js';
+export * from './sync-pipeline/ports.js';
+export * from './sync-pipeline/context-compactor.js';
+export * from './sync-pipeline/envelope-redactor.js';
+export * from './sync-pipeline/orchestrate-delta-sync.js';
 export * from './cockpit/queries.js';
 export * from './cockpit/triage-dispatcher.js';
 
