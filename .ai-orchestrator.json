@@ -1,11 +1,16 @@
 {
-  "schemaVersion": 1,
-  "packageManager": "pnpm",
-  "commands": {
-    "build": "pnpm build",
-    "lint": "pnpm lint",
-    "typecheck": "pnpm typecheck",
-    "test": "pnpm test",
-    "boundaryCheck": "pnpm boundaries"
+  "validation": {
+    "commands": [
+      "pnpm build",
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm test",
+      "pnpm boundaries"
+    ],
+    "tiers": [
+      ["pnpm build"],
+      ["pnpm lint", "pnpm typecheck", "pnpm test", "pnpm boundaries"]
+    ],
+    "timeout": 600
   }
 }
