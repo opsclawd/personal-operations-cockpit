@@ -1,14 +1,16 @@
 {
-  "runUuid": "52143372-2ad6-44d3-a225-bed76082fe03",
+  "runUuid": "6c45ff75-c3ff-44e9-bc08-59ee7c996e9a",
   "phase": "validate",
   "kind": "validation_failed",
-  "message": "1 validation command(s) failed: test ( ELIFECYCLE  Test failed. See above for more details.). See validate/ logs.",
+  "message": "2 validation command(s) failed: lint ( ELIFECYCLE  Command failed with exit code 1.), test ( ELIFECYCLE  Test failed. See above for more details.). See validate/ logs.",
   "canRetry": true,
   "suggestedAction": "Open the validate phase logs and rerun the failing command(s) locally.",
   "artifacts": [
+    "validate/1-lint.stdout.log",
+    "validate/1-lint.stderr.log",
     "validate/3-test.stdout.log",
     "validate/3-test.stderr.log",
     "validate/validation-result.json"
   ],
-  "detectedAt": "2026-12-31T05:29:27.279Z"
+  "detectedAt": "2026-12-31T06:05:34.867Z"
 }

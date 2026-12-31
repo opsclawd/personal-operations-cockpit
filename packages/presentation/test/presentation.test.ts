@@ -14,12 +14,18 @@ import {
   type ISyncRunRepository,
   type ITaskRepository
 } from '@cockpit/application';
-import type { MorningViewDto, SyncHealthBannerDto, SyncRunRecordDto } from '@cockpit/contracts';
+import type {
+  MorningViewDto,
+  ReferenceViewDto,
+  SyncHealthBannerDto,
+  SyncRunRecordDto
+} from '@cockpit/contracts';
 import {
   COCKPIT_PILLARS,
   createPillarStatusBrief,
   createReferenceFact,
   createTask,
+  REFERENCE_FACT_CATEGORIES,
   type PillarStatusBrief,
   type ReferenceFact,
   type Task,
@@ -30,6 +36,7 @@ import {
   createCockpitDashboardRoutes,
   renderCockpitShell,
   renderMorningMain,
+  renderReferenceMain,
   renderSyncHealthBanner
 } from '../src/index.js';
 
@@ -364,7 +371,9 @@ describe('Presentation layer rendering, client script, and HTTP route dispatch',
 
     const refRes = await dispatch('GET', '/reference');
     expect(refRes.statusCode).toBe(200);
-    expect(refRes.body).toContain('Deposit: $50k');
+    expect(refRes.body).toContain('Deposit');
+    expect(refRes.body).toContain('$50k');
+    expect(refRes.body).toContain('<code class="ref-code">REF-001</code>');
     expect(refRes.body).toContain('1 new item to sort');
 
     const handledRes = await dispatch('GET', '/handled');
@@ -398,5 +407,146 @@ describe('Presentation layer rendering, client script, and HTTP route dispatch',
     expect(parsedComplete.ok).toBe(true);
     expect(parsedComplete.result.undoHandle?.token).toBeTruthy();
     expect((await taskRepo.findById('TSK-001'))?.status).toBe('done');
+  });
+
+  it('renders Loading, Empty, Error, and Success states for Reference view and enforces NEG-1 and safe persistence error handling', async () => {
+    const loadingHtml = renderReferenceMain({ kind: 'loading' }, 'America/Toronto');
+    expect(loadingHtml).toContain('aria-busy="true"');
+    expect(loadingHtml).toContain('Loading reference facts and briefs');
+
+    const errorHtml = renderReferenceMain(
+      { kind: 'error', message: 'Unable to load Reference data right now.' },
+      'America/Toronto'
+    );
+    expect(errorHtml).toContain('role="alert"');
+    expect(errorHtml).toContain('Unable to load Reference data right now.');
+    expect(errorHtml).toContain('Retry');
+
+    const emptyDto: ReferenceViewDto = {
+      generatedAt: NOW,
+      needsReviewCount: 0,
+      briefs: [],
+      facts: [],
+      syncBanner: {
+        state: 'never_synced',
+        summaryText: 'No notebook sync runs recorded yet.',
+        remediationCommands: []
+      }
+    };
+    const emptyHtml = renderReferenceMain(
+      { kind: 'success', data: emptyDto },
+      'America/Toronto'
+    );
+    expect(emptyHtml).toContain('data-reference-state="empty"');
+    expect(emptyHtml).toContain('No pillar briefs or reference facts have been synced yet.');
+
+    const successDto: ReferenceViewDto = {
+      generatedAt: NOW,
+      needsReviewCount: 0,
+      briefs: [
+        {
+          pillar: 'manotick',
+          summary: 'Closing set for Jan 15.',
+          sourceNotebooks: NB,
+          lastSyncedAt: NOW
+        }
+      ],
+      facts: REFERENCE_FACT_CATEGORIES.map((category, idx) => ({
+        id: `REF-00${idx + 1}`,
+        category,
+        label: `${category} label`,
+        value: category === 'Vendor' ? 'FILE-0000' : `Value ${idx + 1}`,
+        primaryPillar: 'manotick',
+        pinned: idx === 0,
+        lockedFields: idx === 0 ? ['value', 'category', 'primaryPillar'] : [],
+        status: 'active',
+        sourceNotebooks: NB,
+        lastSyncedAt: NOW
+      })),
+      syncBanner: emptyDto.syncBanner
+    };
+    const successHtml = renderReferenceMain(
+      { kind: 'success', data: successDto },
+      'America/Toronto'
+    );
+    for (const category of REFERENCE_FACT_CATEGORIES) {
+      expect(successHtml).toContain(category);
+    }
+    expect(successHtml).toContain('<code class="ref-code">REF-001</code>');
+    expect(successHtml).toContain('Sources: Manotick');
+    expect(successHtml).toContain('Last synced');
+    expect(successHtml).toContain('🔒');
+
+    // Persistence error boundary test + NEG-1 validation/invariant checks
+    const refRepo = new FakeRefRepo(
+      [],
+      [
+        createReferenceFact({
+          id: 'REF-001',
+          category: 'Amount',
+          label: 'Deposit',
+          value: '$50k',
+          primaryPillar: 'manotick',
+          status: 'archived',
+          sourceNotebooks: NB,
+          lastSyncedAt: NOW
+        })
+      ]
+    );
+    const syncRepo = new FakeSyncRepo();
+    const taskRepo = new FakeTaskRepo();
+    const undoStore = new InMemoryTriageUndoStore(5_000);
+    const failingRefView = {
+      execute: async () => {
+        throw new Error('ECONNREFUSED postgres://internal-secret');
+      }
+    } as unknown as GetReferenceViewUseCase;
+
+    const dispatch = createCockpitDashboardRoutes({
+      healthUseCase: new GetCockpitHealthUseCase({ ping: async () => true }),
+      syncRunRepository: syncRepo,
+      referenceViewUseCase: failingRefView,
+      triageCommandUseCase: new ExecuteCockpitTriageCommandUseCase(
+        new TaskLifecycleCommandHandler(taskRepo, undoStore),
+        new TaskMergeHandler(taskRepo),
+        new ReferenceFactCommandHandler(refRepo)
+      ),
+      timeZone: 'America/Toronto',
+      now: () => NOW
+    });
+
+    const errRes = await dispatch('GET', '/reference');
+    expect(errRes.statusCode).toBe(500);
+    expect(errRes.body).toContain('role="alert"');
+    expect(errRes.body).toContain('Unable to load Reference data right now.');
+    expect(errRes.body).not.toContain('postgres://internal-secret');
+
+    const invalidCat = await dispatch('POST', '/api/triage', {
+      body: JSON.stringify({
+        type: 'UPDATE_REFERENCE_FACT',
+        factId: 'REF-001',
+        category: 'Bogus'
+      })
+    });
+    expect(invalidCat.statusCode).toBe(400);
+
+    const emptyVal = await dispatch('POST', '/api/triage', {
+      body: JSON.stringify({
+        type: 'UPDATE_REFERENCE_FACT',
+        factId: 'REF-001',
+        value: '   '
+      })
+    });
+    expect(emptyVal.statusCode).toBe(400);
+
+    const editArchived = await dispatch('POST', '/api/triage', {
+      body: JSON.stringify({
+        type: 'UPDATE_REFERENCE_FACT',
+        factId: 'REF-001',
+        value: '$99k'
+      })
+    });
+    expect(editArchived.statusCode).toBe(409);
+    expect((await refRepo.findFactById('REF-001'))?.value).toBe('$50k');
   });
 });

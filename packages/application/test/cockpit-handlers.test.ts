@@ -9,6 +9,7 @@ import {
   type TaskQueryFilterDto
 } from '@cockpit/contracts';
 import {
+  createPillarStatusBrief,
   createReferenceFact,
   createTask,
   DomainValidationError,
@@ -712,5 +713,103 @@ describe('application cockpit handlers, undo window, deltas, and view queries', 
     const stale = await h.getMorning.execute({ now: staleNow });
     expect(stale.syncBanner.state).toBe('stale');
     expect(stale.syncBanner.stalenessMinutes).toBe(1495);
+  });
+
+  it('orders Reference briefs by canonical pillar order, sorts pinned facts first, prevents archive resurrection on sync, and restores archived/superseded facts', async () => {
+    const h = setupHarness();
+    const t0 = '2026-01-08T15:00:00.000Z';
+    const t1 = '2026-01-09T15:00:00.000Z';
+
+    await h.refRepo.saveBrief(
+      createPillarStatusBrief({
+        pillar: 'personal',
+        summary: 'Personal brief',
+        sourceNotebooks: NB_1,
+        lastSyncedAt: t0
+      })
+    );
+    await h.refRepo.saveBrief(
+      createPillarStatusBrief({
+        pillar: 'manotick',
+        summary: 'Manotick brief',
+        sourceNotebooks: NB_1,
+        lastSyncedAt: t0
+      })
+    );
+
+    h.refRepo.seedFacts([
+      createReferenceFact({
+        id: 'REF-001',
+        category: 'Date',
+        label: 'Unpinned first',
+        value: '2026-02-01',
+        primaryPillar: 'manotick',
+        pinned: false,
+        sourceNotebooks: NB_1,
+        lastSyncedAt: t0
+      }),
+      createReferenceFact({
+        id: 'REF-002',
+        category: 'Amount',
+        label: 'Pinned second',
+        value: '$25,000',
+        primaryPillar: 'manotick',
+        pinned: true,
+        sourceNotebooks: NB_1,
+        lastSyncedAt: t0
+      }),
+      createReferenceFact({
+        id: 'REF-003',
+        category: 'Terms',
+        label: 'Superseded terms',
+        value: 'Old terms',
+        primaryPillar: 'manotick',
+        status: 'superseded',
+        supersededByFactId: 'REF-001',
+        sourceNotebooks: NB_1,
+        lastSyncedAt: t0
+      })
+    ]);
+
+    const initialView = await h.getReference.execute({ now: t0 });
+    expect(initialView.briefs.map((b) => b.pillar)).toEqual(['manotick', 'personal']);
+    expect(initialView.facts.map((f) => f.id)).toEqual(['REF-002', 'REF-001', 'REF-003']);
+
+    // Archive REF-001 and verify sync delta does not resurrect it
+    await h.dispatcher.execute({
+      command: { type: 'ARCHIVE_REFERENCE_FACT', factId: 'REF-001' },
+      now: t0
+    });
+    const deltaRes = await h.applyRefDeltas.execute({
+      syncedAt: t1,
+      deltas: [
+        { action: 'UPDATE', matchedFactId: 'REF-001', value: 'Resurrected?' },
+        {
+          action: 'SUPERSEDE',
+          matchedFactId: 'REF-001',
+          category: 'Date',
+          label: 'Replacement',
+          value: '2026-03-01',
+          primaryPillar: 'manotick',
+          sourceNotebooks: NB_1
+        }
+      ]
+    });
+    expect(deltaRes.outcomes).toEqual(['ignored_inactive', 'ignored_inactive']);
+    expect((await h.refRepo.findFactById('REF-001'))?.status).toBe('archived');
+
+    // Restore both archived REF-001 and superseded REF-003
+    await h.dispatcher.execute({
+      command: { type: 'RESTORE_REFERENCE_FACT', factId: 'REF-001' },
+      now: t1
+    });
+    await h.dispatcher.execute({
+      command: { type: 'RESTORE_REFERENCE_FACT', factId: 'REF-003' },
+      now: t1
+    });
+
+    const restoredView = await h.getReference.execute({ now: t1 });
+    expect(restoredView.facts.find((f) => f.id === 'REF-001')?.status).toBe('active');
+    expect(restoredView.facts.find((f) => f.id === 'REF-003')?.status).toBe('active');
   });
 });

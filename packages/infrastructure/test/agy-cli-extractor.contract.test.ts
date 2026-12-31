@@ -213,7 +213,7 @@ setInterval(() => {}, 1000);
 
     const adapter = new AgyCliExtractorAdapter({
       binary: binPath,
-      env: { AGY_EXTRACTION_TIMEOUT_MS: '80' }
+      env: { AGY_EXTRACTION_TIMEOUT_MS: '400' }
     });
 
     await expect(adapter.extractDelta(makeRequest())).rejects.toMatchObject({

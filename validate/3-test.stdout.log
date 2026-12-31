@@ -1,119 +1,95 @@
 
-> personal-operations-cockpit@0.1.0 test /home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-6
+> personal-operations-cockpit@0.1.0 test /home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-7
 > pnpm -r --if-present test
 
 Scope: 7 of 8 workspace projects
 packages/domain test$ vitest run
-packages/domain test:  RUN  v3.2.7 /home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-6/packages/domain
-packages/domain test:  ✓ test/sync.test.ts (3 tests) 7ms
-packages/domain test:  ✓ test/secret-redactor.test.ts (4 tests) 14ms
-packages/domain test:  ✓ test/task-merge.test.ts (4 tests) 40ms
-packages/domain test:  ✓ test/ranking.test.ts (2 tests) 29ms
-packages/domain test:  ✓ test/temporal.test.ts (5 tests) 43ms
-packages/domain test:  ✓ test/task-lifecycle.test.ts (5 tests) 52ms
-packages/domain test:  ✓ test/task.test.ts (5 tests) 68ms
-packages/domain test:  ✓ test/sha256.test.ts (1 test) 10ms
-packages/domain test:  ✓ test/taxonomy.test.ts (6 tests) 13ms
-packages/domain test:  ✓ test/delta-reducers.test.ts (4 tests) 36ms
-packages/domain test:  ✓ test/reference.test.ts (3 tests) 9ms
-packages/domain test:  ✓ test/health.test.ts (1 test) 8ms
+packages/domain test:  RUN  v3.2.7 /home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-7/packages/domain
+packages/domain test:  ✓ test/secret-redactor.test.ts (4 tests) 25ms
+packages/domain test:  ✓ test/temporal.test.ts (5 tests) 42ms
+packages/domain test:  ✓ test/ranking.test.ts (2 tests) 43ms
+packages/domain test:  ✓ test/reference.test.ts (4 tests) 41ms
+packages/domain test:  ✓ test/task-merge.test.ts (4 tests) 86ms
+packages/domain test:  ✓ test/task-lifecycle.test.ts (5 tests) 98ms
+packages/domain test:  ✓ test/task.test.ts (5 tests) 65ms
+packages/domain test:  ✓ test/delta-reducers.test.ts (4 tests) 24ms
+packages/domain test:  ✓ test/taxonomy.test.ts (6 tests) 20ms
+packages/domain test:  ✓ test/sha256.test.ts (1 test) 7ms
+packages/domain test:  ✓ test/health.test.ts (1 test) 15ms
+packages/domain test:  ✓ test/sync.test.ts (3 tests) 12ms
 packages/domain test:  Test Files  12 passed (12)
-packages/domain test:       Tests  43 passed (43)
-packages/domain test:    Start at  22:29:11
-packages/domain test:    Duration  2.54s (transform 1.07s, setup 0ms, collect 5.32s, tests 329ms, environment 4ms, prepare 3.65s)
+packages/domain test:       Tests  44 passed (44)
+packages/domain test:    Start at  23:05:17
+packages/domain test:    Duration  2.43s (transform 985ms, setup 0ms, collect 5.59s, tests 478ms, environment 5ms, prepare 3.14s)
 packages/domain test: Done
 packages/contracts test$ vitest run
-packages/contracts test:  RUN  v3.2.7 /home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-6/packages/contracts
-packages/contracts test:  ✓ test/contracts.test.ts (8 tests) 19ms
+packages/contracts test:  RUN  v3.2.7 /home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-7/packages/contracts
+packages/contracts test:  ✓ test/contracts.test.ts (8 tests) 24ms
 packages/contracts test:  Test Files  1 passed (1)
 packages/contracts test:       Tests  8 passed (8)
-packages/contracts test:    Start at  22:29:14
-packages/contracts test:    Duration  822ms (transform 255ms, setup 0ms, collect 345ms, tests 19ms, environment 0ms, prepare 104ms)
+packages/contracts test:    Start at  23:05:21
+packages/contracts test:    Duration  1.01s (transform 313ms, setup 0ms, collect 368ms, tests 24ms, environment 1ms, prepare 278ms)
 packages/contracts test: Done
 packages/application test$ vitest run
-packages/application test:  RUN  v3.2.7 /home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-6/packages/application
-packages/application test:  ✓ test/boundaries.test.ts (2 tests) 17ms
-packages/application test:  ✓ test/health.test.ts (1 test) 5ms
-packages/application test:  ✓ test/ports.test.ts (1 test) 8ms
+packages/application test:  RUN  v3.2.7 /home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-7/packages/application
+packages/application test:  ✓ test/boundaries.test.ts (2 tests) 14ms
 packages/application test:  ✓ test/collect-changed-notebooks.test.ts (2 tests) 10ms
-packages/application test:  ✓ test/context-compactor.test.ts (4 tests) 10ms
-packages/application test:  ✓ test/preflight-auth.test.ts (4 tests) 14ms
-packages/application test:  ✓ test/orchestrate-delta-sync.test.ts (8 tests) 29ms
-packages/application test:  ✓ test/cockpit-handlers.test.ts (7 tests) 65ms
+packages/application test:  ✓ test/ports.test.ts (1 test) 16ms
+packages/application test:  ✓ test/context-compactor.test.ts (4 tests) 11ms
+packages/application test:  ✓ test/health.test.ts (1 test) 10ms
+packages/application test:  ✓ test/preflight-auth.test.ts (4 tests) 22ms
+packages/application test:  ✓ test/orchestrate-delta-sync.test.ts (8 tests) 35ms
+packages/application test:  ✓ test/cockpit-handlers.test.ts (8 tests) 86ms
 packages/application test:  Test Files  8 passed (8)
-packages/application test:       Tests  29 passed (29)
-packages/application test:    Start at  22:29:15
-packages/application test:    Duration  1.55s (transform 1.26s, setup 0ms, collect 5.41s, tests 160ms, environment 2ms, prepare 1.60s)
+packages/application test:       Tests  30 passed (30)
+packages/application test:    Start at  23:05:22
+packages/application test:    Duration  1.39s (transform 1.08s, setup 0ms, collect 4.39s, tests 203ms, environment 2ms, prepare 1.49s)
 packages/application test: Done
 packages/infrastructure test$ vitest run
 packages/presentation test$ vitest run
-packages/infrastructure test:  RUN  v3.2.7 /home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-6/packages/infrastructure
-packages/presentation test:  RUN  v3.2.7 /home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-6/packages/presentation
-packages/infrastructure test:  ✓ test/workstation-scheduler.test.ts (5 tests) 52ms
-packages/infrastructure test:  ✓ test/alerts.contract.test.ts (3 tests) 84ms
-packages/presentation test:  ✓ test/presentation.test.ts (4 tests) 125ms
-packages/infrastructure test:  ✓ test/nlm-cli-adapter.contract.test.ts (4 tests) 554ms
-packages/infrastructure test:    ✓ NlmCliAdapter contract tests > executes notebook queries strictly sequentially with --new-conversation and computes local SHA-256 fallback  317ms
-packages/infrastructure test:  ✓ test/access-boundary.unit.test.ts (3 tests) 21ms
-packages/infrastructure test:  ✓ test/nlm-cli-contract.test.ts (3 tests) 1071ms
-packages/infrastructure test:    ✓ nlm CLI contract verification & read-only guard > confirms exit codes for valid/invalid auth states and detects missing --tags / updatedAt fallback  624ms
-packages/infrastructure test:    ✓ nlm CLI contract verification & read-only guard > detects full CLI support when --tags, --new-conversation, and updatedAt are present  441ms
-packages/infrastructure test:  ✓ test/agy-cli-extractor.contract.test.ts (6 tests) 1091ms
-packages/infrastructure test:    ✓ AgyCliExtractorAdapter contract tests > escalates to SIGKILL when a timed-out CLI process ignores SIGTERM  506ms
-packages/infrastructure test:  ✓ test/pg-dump-backup.integration.test.ts (2 tests) 4593ms
-packages/infrastructure test:  ❯ test/prisma-repositories.integration.test.ts (6 tests | 1 failed) 4510ms
-packages/infrastructure test:    ✓ Prisma PostgreSQL persistence adapters (integration) > persists and retrieves Task, ReferenceFact, PillarStatusBrief, and exact NotebookSyncState fingerprints 173ms
-packages/infrastructure test:    ✓ Prisma PostgreSQL persistence adapters (integration) > records append-only SyncRun entries for running -> succeeded without modifying prior entries 48ms
-packages/infrastructure test:    ✓ Prisma PostgreSQL persistence adapters (integration) > records independent failed_auth and failed_extraction SyncRuns with per-pillar error details and remediation hints 26ms
-packages/infrastructure test:    ✓ Prisma PostgreSQL persistence adapters (integration) > prunes SyncRun entries older than 90 days while preserving recent SyncRuns and domain entities 36ms
-packages/infrastructure test:    ✓ Prisma PostgreSQL persistence adapters (integration) > enforces sync lease exclusion, 30-minute stale run timeout, and invalid input rejection 40ms
-packages/infrastructure test:    × Prisma PostgreSQL persistence adapters (integration) > findLatestSuccessfulSyncRun skips newer failed runs and orders null finishedAt last 21ms
-packages/infrastructure test:      → [
-packages/infrastructure test:   {
-packages/infrastructure test:     "code": "custom",
-packages/infrastructure test:     "path": [
-packages/infrastructure test:       "finishedAt"
-packages/infrastructure test:     ],
-packages/infrastructure test:     "message": "Completed SyncRun with status \"succeeded\" must specify finishedAt"
-packages/infrastructure test:   }
-packages/infrastructure test: ]
+packages/presentation test:  RUN  v3.2.7 /home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-7/packages/presentation
+packages/infrastructure test:  RUN  v3.2.7 /home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-7/packages/infrastructure
+packages/infrastructure test:  ✓ test/workstation-scheduler.test.ts (5 tests) 79ms
+packages/infrastructure test:  ✓ test/alerts.contract.test.ts (3 tests) 159ms
+packages/presentation test:  ✓ test/presentation.test.ts (5 tests) 179ms
+packages/infrastructure test:  ✓ test/nlm-cli-adapter.contract.test.ts (4 tests) 683ms
+packages/infrastructure test:    ✓ NlmCliAdapter contract tests > executes notebook queries strictly sequentially with --new-conversation and computes local SHA-256 fallback  342ms
+packages/infrastructure test:  ❯ test/agy-cli-extractor.contract.test.ts (6 tests | 1 failed) 694ms
+packages/infrastructure test:    ✓ AgyCliExtractorAdapter contract tests > defaults timeout to 240000ms and rejects invalid AGY_EXTRACTION_TIMEOUT_MS (NEG-1) 7ms
+packages/infrastructure test:    ✓ AgyCliExtractorAdapter contract tests > retries once on malformed JSON and validates strict Zod schema on retry 168ms
+packages/infrastructure test:    ✓ AgyCliExtractorAdapter contract tests > fails after exhausting its single malformed-JSON retry without exceeding 2 attempts 158ms
+packages/infrastructure test:    ✓ AgyCliExtractorAdapter contract tests > rejects valid JSON that violates strict Zod schema without returning unvalidated output 107ms
+packages/infrastructure test:    ✓ AgyCliExtractorAdapter contract tests > terminates timed-out CLI process and enforces shared per-pillar AGY_EXTRACTION_TIMEOUT_MS 138ms
+packages/infrastructure test:    × AgyCliExtractorAdapter contract tests > escalates to SIGKILL when a timed-out CLI process ignores SIGTERM 115ms
+packages/infrastructure test:      → ENOENT: no such file or directory, open '/tmp/cockpit-agy-sigkill-LV9Z35/pid.txt'
+packages/infrastructure test:  ✓ test/nlm-cli-contract.test.ts (3 tests) 1135ms
+packages/infrastructure test:    ✓ nlm CLI contract verification & read-only guard > confirms exit codes for valid/invalid auth states and detects missing --tags / updatedAt fallback  577ms
+packages/infrastructure test:    ✓ nlm CLI contract verification & read-only guard > detects full CLI support when --tags, --new-conversation, and updatedAt are present  549ms
+packages/infrastructure test:  ✓ test/access-boundary.unit.test.ts (3 tests) 22ms
+packages/infrastructure test:  ✓ test/pg-dump-backup.integration.test.ts (2 tests) 5107ms
+packages/infrastructure test:  ✓ test/prisma-repositories.integration.test.ts (6 tests) 5005ms
 packages/infrastructure test: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
-packages/infrastructure test:  FAIL  test/prisma-repositories.integration.test.ts > Prisma PostgreSQL persistence adapters (integration) > findLatestSuccessfulSyncRun skips newer failed runs and orders null finishedAt last
-packages/infrastructure test: ZodError: [
-packages/infrastructure test:   {
-packages/infrastructure test:     "code": "custom",
-packages/infrastructure test:     "path": [
-packages/infrastructure test:       "finishedAt"
-packages/infrastructure test:     ],
-packages/infrastructure test:     "message": "Completed SyncRun with status \"succeeded\" must specify finishedAt"
-packages/infrastructure test:   }
-packages/infrastructure test: ]
-packages/infrastructure test:  ❯ Object.get error [as error] ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:39:31
-packages/infrastructure test:  ❯ ZodEffects.parse ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:114:22
-packages/infrastructure test:  ❯ PrismaSyncRunRepository.recordSyncRun src/persistence/prisma-sync-run-repository.ts:57:45
-packages/infrastructure test:      55| 
-packages/infrastructure test:      56|   async recordSyncRun(run: SyncRunRecordDto): Promise<void> {
-packages/infrastructure test:      57|     const validRun = SyncRunRecordDtoSchema.parse(run);
-packages/infrastructure test:        |                                             ^
-packages/infrastructure test:      58|     const data = toPrismaSyncRunData(validRun);
-packages/infrastructure test:      59| 
-packages/infrastructure test:  ❯ test/prisma-repositories.integration.test.ts:382:20
+packages/infrastructure test:  FAIL  test/agy-cli-extractor.contract.test.ts > AgyCliExtractorAdapter contract tests > escalates to SIGKILL when a timed-out CLI process ignores SIGTERM
+packages/infrastructure test: Error: ENOENT: no such file or directory, open '/tmp/cockpit-agy-sigkill-LV9Z35/pid.txt'
+packages/infrastructure test:  ❯ test/agy-cli-extractor.contract.test.ts:223:24
+packages/infrastructure test:     221|     });
+packages/infrastructure test:     222| 
+packages/infrastructure test:     223|     const pid = Number(readFileSync(pidFile, 'utf8'));
+packages/infrastructure test:        |                        ^
+packages/infrastructure test:     224|     await new Promise((r) => setTimeout(r, 400));
+packages/infrastructure test:     225|     expect(() => process.kill(pid, 0)).toThrow();
 packages/infrastructure test: ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
 packages/infrastructure test:  Test Files  1 failed | 7 passed (8)
 packages/infrastructure test:       Tests  1 failed | 31 passed (32)
-packages/infrastructure test:    Start at  22:29:18
-packages/infrastructure test:    Duration  6.68s (transform 1.94s, setup 0ms, collect 8.65s, tests 11.98s, environment 2ms, prepare 2.12s)
-packages/presentation test:  ✓ test/cockpit.e2e.test.ts (4 tests) 4643ms
-packages/presentation test:    ✓ Cockpit Playwright E2E & VIS-CHECK-1 > AC-1: displays healthy sync bar across all 4 tabs, and renders failed_auth / failed_extraction banners while keeping triage and Reference usable  1262ms
-packages/presentation test:    ✓ Cockpit Playwright E2E & VIS-CHECK-1 > AC-2: Now focus zone cap-of-3, Done + promotion + 5s undo toast, Not now snoozing to Handled -> Snoozed, and Coming up navigation  713ms
-packages/presentation test:    ✓ Cockpit Playwright E2E & VIS-CHECK-1 > AC-3 & AC-4: Chase today Friday +2 business-day advancement, Got it, inbox pill clearing, and soft-amber neglected pillar navigation  1038ms
-packages/presentation test:    ✓ Cockpit Playwright E2E & VIS-CHECK-1 > handles Empty, Loading, Error/Retry states, and VIS-CHECK-1 responsive viewports (375x812 & 1280x900)  1282ms
-packages/presentation test:  Test Files  2 passed (2)
-packages/presentation test:       Tests  8 passed (8)
-packages/presentation test:    Start at  22:29:18
-packages/presentation test:    Duration  6.73s (transform 863ms, setup 0ms, collect 2.43s, tests 4.77s, environment 1ms, prepare 403ms)
+packages/infrastructure test:    Start at  23:05:24
+packages/infrastructure test:    Duration  7.07s (transform 1.48s, setup 0ms, collect 6.96s, tests 12.88s, environment 2ms, prepare 2.50s)
+packages/presentation test:  ✓ test/cockpit.e2e.test.ts (4 tests) 5061ms
+packages/presentation test:    ✓ Cockpit Playwright E2E & VIS-CHECK-1 > AC-1: displays healthy sync bar across all 4 tabs, and renders failed_auth / failed_extraction banners while keeping triage and Reference usable  1479ms
+packages/presentation test:    ✓ Cockpit Playwright E2E & VIS-CHECK-1 > AC-2: Now focus zone cap-of-3, Done + promotion + 5s undo toast, Not now snoozing to Handled -> Snoozed, and Coming up navigation  924ms
+packages/presentation test:    ✓ Cockpit Playwright E2E & VIS-CHECK-1 > AC-3 & AC-4: Chase today Friday +2 business-day advancement, Got it, inbox pill clearing, and soft-amber neglected pillar navigation  907ms
+packages/presentation test:    ✓ Cockpit Playwright E2E & VIS-CHECK-1 > handles Empty, Loading, Error/Retry states, and VIS-CHECK-1 responsive viewports (375x812 & 1280x900)  1429ms
 packages/infrastructure test: Failed
-/home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-6/packages/infrastructure:
+/home/gary/.openclaw/workspace/personal-operations-cockpit/.ai-worktrees/issue-7/packages/infrastructure:
  ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @cockpit/infrastructure@0.1.0 test: `vitest run`
 Exit status 1
  ELIFECYCLE  Test failed. See above for more details.
