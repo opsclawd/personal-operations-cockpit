@@ -54,8 +54,10 @@ describe('Epic Shared Contracts Verification (OUTCOME-SHARED-CONTRACTS)', () => 
   }, 60_000);
 
   afterAll(async () => {
-    rmSync(stubDir, { recursive: true, force: true });
-    await pg.stop();
+    if (stubDir) {
+      rmSync(stubDir, { recursive: true, force: true });
+    }
+    await pg?.stop();
   }, 30_000);
 
   beforeEach(async () => {

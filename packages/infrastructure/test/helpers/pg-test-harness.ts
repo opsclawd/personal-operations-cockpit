@@ -1,10 +1,26 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { PrismaClient } from '@prisma/client';
 import { createPrismaClient } from '../../src/index.js';
+
+function resolvePostgresBinary(binaryName: 'initdb' | 'pg_ctl' | 'psql'): string {
+  const pgRoot = '/usr/lib/postgresql';
+  if (existsSync(pgRoot)) {
+    const versions = readdirSync(pgRoot).sort((a, b) =>
+      b.localeCompare(a, undefined, { numeric: true })
+    );
+    for (const version of versions) {
+      const candidate = join(pgRoot, version, 'bin', binaryName);
+      if (existsSync(candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return binaryName;
+}
 
 export interface EphemeralPostgresInstance {
   readonly databaseUrl: string;
@@ -66,13 +82,17 @@ export async function startEphemeralPostgres(): Promise<EphemeralPostgresInstanc
   const databaseUrl = `postgresql://postgres@127.0.0.1:${port}/cockpit_test`;
   let pgStarted = false;
 
+  const initdbBin = resolvePostgresBinary('initdb');
+  const pgCtlBin = resolvePostgresBinary('pg_ctl');
+  const psqlBin = resolvePostgresBinary('psql');
+
   try {
-    execFileSync('initdb', ['-D', dataDir, '-U', 'postgres', '-A', 'trust', '--encoding=UTF8'], {
+    execFileSync(initdbBin, ['-D', dataDir, '-U', 'postgres', '-A', 'trust', '--encoding=UTF8'], {
       stdio: 'pipe'
     });
 
     execFileSync(
-      'pg_ctl',
+      pgCtlBin,
       [
         '-D',
         dataDir,
@@ -88,7 +108,7 @@ export async function startEphemeralPostgres(): Promise<EphemeralPostgresInstanc
     pgStarted = true;
 
     execFileSync(
-      'psql',
+      psqlBin,
       ['-h', '127.0.0.1', '-p', String(port), '-U', 'postgres', '-d', 'postgres', '-c', 'CREATE DATABASE cockpit_test;'],
       { stdio: 'pipe' }
     );
@@ -102,7 +122,7 @@ export async function startEphemeralPostgres(): Promise<EphemeralPostgresInstanc
       async stop(): Promise<void> {
         await prisma.$disconnect();
         try {
-          execFileSync('pg_ctl', ['-D', dataDir, '-m', 'immediate', '-w', 'stop'], {
+          execFileSync(pgCtlBin, ['-D', dataDir, '-m', 'immediate', '-w', 'stop'], {
             stdio: 'pipe'
           });
         } finally {
@@ -113,7 +133,7 @@ export async function startEphemeralPostgres(): Promise<EphemeralPostgresInstanc
   } catch (err) {
     if (pgStarted) {
       try {
-        execFileSync('pg_ctl', ['-D', dataDir, '-m', 'immediate', '-w', 'stop'], {
+        execFileSync(pgCtlBin, ['-D', dataDir, '-m', 'immediate', '-w', 'stop'], {
           stdio: 'pipe'
         });
       } catch {

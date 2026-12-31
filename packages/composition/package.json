@@ -19,6 +19,7 @@
     "@cockpit/presentation": "workspace:*"
   },
   "scripts": {
+    "start": "node ./dist/server.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"

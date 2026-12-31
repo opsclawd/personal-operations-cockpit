@@ -11,8 +11,8 @@ import {
 } from './helpers/pg-test-harness.js';
 
 describe('Daily pg_dump backup tooling (integration)', () => {
-  let pg: EphemeralPostgresInstance;
-  let backupDir: string;
+  let pg: EphemeralPostgresInstance | undefined;
+  let backupDir: string | undefined;
 
   beforeAll(async () => {
     pg = await startEphemeralPostgres();
@@ -33,14 +33,16 @@ describe('Daily pg_dump backup tooling (integration)', () => {
   }, 60_000);
 
   afterAll(async () => {
-    rmSync(backupDir, { recursive: true, force: true });
-    await pg.stop();
+    if (backupDir) {
+      rmSync(backupDir, { recursive: true, force: true });
+    }
+    await pg?.stop();
   }, 30_000);
 
   it('produces a non-empty pg_dump archive containing schema and data for a reachable PostgreSQL instance', async () => {
     const result = await runPgDumpBackup({
-      databaseUrl: pg.databaseUrl,
-      outputDir: backupDir,
+      databaseUrl: pg!.databaseUrl,
+      outputDir: backupDir!,
       now: new Date('2026-04-01T02:30:00.000Z')
     });
 
@@ -56,7 +58,7 @@ describe('Daily pg_dump backup tooling (integration)', () => {
     try {
       await runPgDumpBackup({
         databaseUrl: badUrl,
-        outputDir: backupDir,
+        outputDir: backupDir!,
         connectTimeoutSeconds: 2
       });
     } catch (err) {

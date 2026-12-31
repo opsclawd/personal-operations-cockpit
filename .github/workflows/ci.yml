@@ -19,7 +19,17 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Install PostgreSQL binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-client
+          PG_BIN="$(find /usr/lib/postgresql -maxdepth 2 -type d -name bin | sort -V | tail -n 1)"
+          if [ -n "$PG_BIN" ]; then
+            echo "$PG_BIN" >> "$GITHUB_PATH"
+          fi
       - run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
       - run: pnpm lint
       - run: pnpm typecheck

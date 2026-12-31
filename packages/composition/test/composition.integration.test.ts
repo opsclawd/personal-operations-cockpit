@@ -29,8 +29,10 @@ describe('Web and Worker composition roots (integration)', () => {
   }, 60_000);
 
   afterAll(async () => {
-    rmSync(backupDir, { recursive: true, force: true });
-    await pg.stop();
+    if (backupDir) {
+      rmSync(backupDir, { recursive: true, force: true });
+    }
+    await pg?.stop();
   }, 30_000);
 
   beforeEach(async () => {

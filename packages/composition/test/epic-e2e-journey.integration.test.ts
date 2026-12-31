@@ -53,8 +53,10 @@ describe('Epic E2E Journey Integration (AC-INT-01, E2E-JOURNEY-01, OUTCOME-E2E-J
 
   afterAll(async () => {
     await browser?.close();
-    rmSync(backupDir, { recursive: true, force: true });
-    await pg.stop();
+    if (backupDir) {
+      rmSync(backupDir, { recursive: true, force: true });
+    }
+    await pg?.stop();
   }, 30_000);
 
   beforeEach(async () => {

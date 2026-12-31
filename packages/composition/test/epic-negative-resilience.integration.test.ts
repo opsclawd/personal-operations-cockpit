@@ -23,7 +23,7 @@ describe('Epic Negative, Authorization & Regression Resilience (NEG-INT-01, OUTC
   }, 60_000);
 
   afterAll(async () => {
-    await pg.stop();
+    await pg?.stop();
   }, 30_000);
 
   beforeEach(async () => {
