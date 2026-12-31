@@ -1,13 +1,9 @@
-export const COCKPIT_PILLARS = [
-  'Work',
-  'Health',
-  'Money',
-  'Home & Family',
-  'Admin',
-  'Growth'
-] as const;
+import { COCKPIT_PILLARS } from './shared/index.js';
 
-export type CockpitPillar = (typeof COCKPIT_PILLARS)[number];
+export * from './shared/index.js';
+export * from './tasks/index.js';
+export * from './reference/index.js';
+export * from './sync/index.js';
 
 export interface CockpitHealthSummary {
   readonly status: 'ready';

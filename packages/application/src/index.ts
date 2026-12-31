@@ -1,5 +1,9 @@
 import { createCockpitHealthSummary, type CockpitHealthSummary } from '@cockpit/domain';
 
+export * from './tasks/ports.js';
+export * from './reference/ports.js';
+export * from './sync/ports.js';
+
 export interface ICoreRepository {
   ping(): Promise<boolean>;
 }

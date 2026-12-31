@@ -12,6 +12,7 @@
     }
   },
   "dependencies": {
+    "@cockpit/contracts": "workspace:*",
     "@cockpit/domain": "workspace:*"
   },
   "scripts": {
