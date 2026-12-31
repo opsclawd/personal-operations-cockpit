@@ -177,3 +177,27 @@ export function archiveReferenceFact(
         : parseIsoDateTime(lastSyncedAt, 'lastSyncedAt')
   });
 }
+
+const REFERENCE_FACT_STATUS_ORDER: Record<ReferenceFactStatus, number> = {
+  active: 0,
+  superseded: 1,
+  archived: 2
+};
+
+/**
+ * Deterministic canonical comparator for ReferenceFacts:
+ * active before superseded before archived, pinned before unpinned, then id ascending.
+ */
+export function compareReferenceFacts(a: ReferenceFact, b: ReferenceFact): number {
+  const statusDiff =
+    REFERENCE_FACT_STATUS_ORDER[a.status] - REFERENCE_FACT_STATUS_ORDER[b.status];
+  if (statusDiff !== 0) {
+    return statusDiff;
+  }
+
+  if (a.pinned !== b.pinned) {
+    return a.pinned ? -1 : 1;
+  }
+
+  return a.id.localeCompare(b.id);
+}

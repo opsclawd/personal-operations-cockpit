@@ -21,9 +21,13 @@ import { COCKPIT_CLIENT_JS } from './client/cockpit-client.js';
 import { COCKPIT_CSS } from './styles/cockpit-css.js';
 import { renderMorningMain, type MorningRenderState } from './views/morning-view.js';
 import {
+  renderReferenceMain,
+  type ReferenceFilterParams,
+  type ReferenceRenderState
+} from './views/reference-view.js';
+import {
   renderAllTasksMain,
   renderHandledMain,
-  renderReferenceMain,
   type AllTasksFilterParams
 } from './views/secondary-views.js';
 import { renderCockpitShell, type CockpitTabId } from './views/shell.js';
@@ -31,11 +35,15 @@ import { renderSyncHealthBanner } from './views/sync-banner.js';
 
 export { renderCockpitShell, type CockpitShellRenderInput, type CockpitTabId } from './views/shell.js';
 export { renderMorningMain, type MorningRenderState } from './views/morning-view.js';
+export {
+  renderReferenceMain,
+  type ReferenceFilterParams,
+  type ReferenceRenderState
+} from './views/reference-view.js';
 export { renderSyncHealthBanner } from './views/sync-banner.js';
 export {
   renderAllTasksMain,
   renderHandledMain,
-  renderReferenceMain,
   type AllTasksFilterParams
 } from './views/secondary-views.js';
 export { COCKPIT_CSS } from './styles/cockpit-css.js';
@@ -97,6 +105,16 @@ function parseTasksFilterParams(searchParams: URLSearchParams): AllTasksFilterPa
   };
 }
 
+function parseReferenceFilterParams(searchParams: URLSearchParams): ReferenceFilterParams {
+  const pillar = searchParams.get('pillar') ?? undefined;
+  return {
+    ...(pillar ? { pillar } : {})
+  };
+}
+
+const SAFE_REFERENCE_ERROR_MESSAGE =
+  'Unable to load Reference data right now. Please try again.';
+
 interface RenderedViewBundle {
   readonly activeTab: CockpitTabId;
   readonly generatedAt: string;
@@ -157,12 +175,13 @@ async function renderViewBundle(
       return null;
     }
     const data = await deps.referenceViewUseCase.execute(queryInput);
+    const state: ReferenceRenderState = { kind: 'success', data };
     return {
       activeTab: 'reference',
       generatedAt: data.generatedAt,
       needsReviewCount: data.needsReviewCount,
       syncBanner: data.syncBanner,
-      mainHtml: renderReferenceMain(data, timeZone),
+      mainHtml: renderReferenceMain(state, timeZone, parseReferenceFilterParams(searchParams)),
       title: 'Reference — Personal Operations Cockpit'
     };
   }
@@ -263,14 +282,18 @@ export function createCockpitDashboardRoutes(
     }
 
     if (method === 'GET' && pathname === '/api/views/reference' && deps.referenceViewUseCase) {
-      const data = await deps.referenceViewUseCase.execute({
-        now: nowIso,
-        timeZone,
-        ...(deps.staleThresholdMinutes !== undefined
-          ? { staleThresholdMinutes: deps.staleThresholdMinutes }
-          : {})
-      });
-      return jsonResponse(200, data);
+      try {
+        const data = await deps.referenceViewUseCase.execute({
+          now: nowIso,
+          timeZone,
+          ...(deps.staleThresholdMinutes !== undefined
+            ? { staleThresholdMinutes: deps.staleThresholdMinutes }
+            : {})
+        });
+        return jsonResponse(200, data);
+      } catch {
+        return jsonResponse(500, { error: SAFE_REFERENCE_ERROR_MESSAGE });
+      }
     }
 
     if (method === 'GET' && pathname === '/api/views/handled' && deps.handledViewUseCase) {
@@ -292,13 +315,21 @@ export function createCockpitDashboardRoutes(
       } catch {
         return jsonResponse(400, { error: 'Invalid path query parameter.' });
       }
-      const bundle = await renderViewBundle(
-        targetUrl.pathname,
-        targetUrl.searchParams,
-        deps,
-        nowIso,
-        timeZone
-      );
+      let bundle: RenderedViewBundle | null;
+      try {
+        bundle = await renderViewBundle(
+          targetUrl.pathname,
+          targetUrl.searchParams,
+          deps,
+          nowIso,
+          timeZone
+        );
+      } catch {
+        if (targetUrl.pathname === '/reference') {
+          return jsonResponse(500, { error: SAFE_REFERENCE_ERROR_MESSAGE });
+        }
+        return jsonResponse(500, { error: 'Unable to load view. Please try again.' });
+      }
       if (!bundle) {
         return jsonResponse(404, { error: 'Not Found' });
       }
@@ -358,7 +389,33 @@ export function createCockpitDashboardRoutes(
         pathname === '/reference' ||
         pathname === '/handled')
     ) {
-      const bundle = await renderViewBundle(pathname, searchParams, deps, nowIso, timeZone);
+      let bundle: RenderedViewBundle | null = null;
+      try {
+        bundle = await renderViewBundle(pathname, searchParams, deps, nowIso, timeZone);
+      } catch (err) {
+        if (pathname === '/reference') {
+          return htmlResponse(
+            500,
+            renderCockpitShell({
+              activeTab: 'reference',
+              generatedAt: nowIso,
+              timeZone,
+              needsReviewCount: 0,
+              syncBanner: {
+                state: 'never_synced',
+                summaryText: 'Sync status unavailable.',
+                remediationCommands: []
+              },
+              mainHtml: renderReferenceMain(
+                { kind: 'error', message: SAFE_REFERENCE_ERROR_MESSAGE },
+                timeZone
+              ),
+              title: 'Reference — Personal Operations Cockpit'
+            })
+          );
+        }
+        throw err;
+      }
       if (bundle) {
         return htmlResponse(
           200,

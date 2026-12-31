@@ -11,6 +11,8 @@ import type {
 import {
   assertValidIanaTimeZone,
   buildPillarActivityGrid,
+  COCKPIT_PILLARS,
+  compareReferenceFacts,
   compareTasksByUrgency,
   DEFAULT_OPERATOR_TIME_ZONE,
   DEFAULT_RECENT_DONE_WINDOW_DAYS,
@@ -377,10 +379,16 @@ export class GetReferenceViewUseCase {
       this.taskRepository ? this.taskRepository.findAll({ needsReview: true }) : Promise.resolve([])
     ]);
 
+    const pillarOrder = new Map<string, number>(COCKPIT_PILLARS.map((p, idx) => [p, idx]));
+    const sortedBriefs = [...briefs].sort(
+      (a, b) => (pillarOrder.get(a.pillar) ?? 999) - (pillarOrder.get(b.pillar) ?? 999)
+    );
+    const sortedFacts = [...facts].sort(compareReferenceFacts);
+
     return {
       generatedAt: now,
       needsReviewCount: countNeedsReviewTasks(needsReviewTasks),
-      briefs: briefs.map((b) => ({
+      briefs: sortedBriefs.map((b) => ({
         pillar: b.pillar,
         summary: b.summary,
         sourceNotebooks: b.sourceNotebooks.map((nb) => ({
@@ -389,7 +397,7 @@ export class GetReferenceViewUseCase {
         })),
         lastSyncedAt: b.lastSyncedAt
       })),
-      facts: facts.map((f) => ({
+      facts: sortedFacts.map((f) => ({
         id: f.id,
         category: f.category,
         label: f.label,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   archiveReferenceFact,
+  compareReferenceFacts,
   createPillarStatusBrief,
   createReferenceFact,
   DomainInvariantError,
@@ -96,5 +97,76 @@ describe('ReferenceFact and PillarStatusBrief invariants', () => {
         lastSyncedAt: SYNC_TS
       })
     ).toThrow(DomainValidationError);
+  });
+
+  it('orders ReferenceFacts deterministically: active before superseded before archived, pinned first, then id ascending', () => {
+    const archivedPinned = createReferenceFact({
+      id: 'REF-001',
+      category: 'Date',
+      label: 'Archived',
+      value: '2026-01-01',
+      primaryPillar: 'manotick',
+      pinned: true,
+      status: 'archived',
+      sourceNotebooks: BASE_NOTEBOOK,
+      lastSyncedAt: SYNC_TS
+    });
+    const superseded = createReferenceFact({
+      id: 'REF-002',
+      category: 'Date',
+      label: 'Superseded',
+      value: '2026-01-02',
+      primaryPillar: 'manotick',
+      status: 'superseded',
+      supersededByFactId: 'REF-004',
+      sourceNotebooks: BASE_NOTEBOOK,
+      lastSyncedAt: SYNC_TS
+    });
+    const activeUnpinned = createReferenceFact({
+      id: 'REF-003',
+      category: 'Date',
+      label: 'Active unpinned',
+      value: '2026-01-03',
+      primaryPillar: 'manotick',
+      pinned: false,
+      sourceNotebooks: BASE_NOTEBOOK,
+      lastSyncedAt: SYNC_TS
+    });
+    const activePinnedB = createReferenceFact({
+      id: 'REF-005',
+      category: 'Date',
+      label: 'Active pinned B',
+      value: '2026-01-05',
+      primaryPillar: 'manotick',
+      pinned: true,
+      sourceNotebooks: BASE_NOTEBOOK,
+      lastSyncedAt: SYNC_TS
+    });
+    const activePinnedA = createReferenceFact({
+      id: 'REF-004',
+      category: 'Date',
+      label: 'Active pinned A',
+      value: '2026-01-04',
+      primaryPillar: 'manotick',
+      pinned: true,
+      sourceNotebooks: BASE_NOTEBOOK,
+      lastSyncedAt: SYNC_TS
+    });
+
+    const sorted = [
+      archivedPinned,
+      activeUnpinned,
+      superseded,
+      activePinnedB,
+      activePinnedA
+    ].sort(compareReferenceFacts);
+
+    expect(sorted.map((f) => f.id)).toEqual([
+      'REF-004',
+      'REF-005',
+      'REF-003',
+      'REF-002',
+      'REF-001'
+    ]);
   });
 });

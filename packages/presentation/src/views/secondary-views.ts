@@ -1,7 +1,6 @@
 import type {
   AllTasksViewDto,
   HandledViewDto,
-  ReferenceViewDto,
   TaskDto
 } from '@cockpit/contracts';
 import { COCKPIT_PILLARS, toCalendarDateInTimeZone } from '@cockpit/domain';
@@ -115,55 +114,6 @@ export function renderAllTasksMain(
         : 'All open tasks'
   }</h2>
   ${rowsHtml}
-</section>`;
-}
-
-export function renderReferenceMain(
-  data: ReferenceViewDto,
-  timeZone: string
-): string {
-  const briefsHtml =
-    data.briefs.length > 0
-      ? `<div class="pillar-grid">${data.briefs
-          .map(
-            (b) => `<article class="now-card">
-  <div>
-    <div class="meta-row">
-      <span class="pillar-pill">${escapeHtml(b.pillar)}</span>
-      <span>Synced ${escapeHtml(formatSyncTimestamp(b.lastSyncedAt, timeZone))}</span>
-    </div>
-    <p>${escapeHtml(b.summary)}</p>
-  </div>
-</article>`
-          )
-          .join('')}</div>`
-      : `<div class="empty-panel">No pillar briefs recorded yet.</div>`;
-
-  const factsHtml =
-    data.facts.length > 0
-      ? `<div class="panel-list">${data.facts
-          .map(
-            (f) => `<div class="task-list-row" data-fact-id="${escapeHtml(f.id)}">
-  <div>
-    <div class="meta-row">
-      <span class="pillar-pill">${escapeHtml(f.primaryPillar)}</span>
-      <span class="provenance-badge">${escapeHtml(f.category)}</span>
-      ${f.pinned ? '<span class="provenance-badge">Pinned</span>' : ''}
-    </div>
-    <div class="chase-task-title">${escapeHtml(f.label)}: ${escapeHtml(f.value)}</div>
-  </div>
-</div>`
-          )
-          .join('')}</div>`
-      : `<div class="empty-panel">No reference facts recorded yet.</div>`;
-
-  return `<section class="cockpit-section" aria-labelledby="briefs-heading">
-  <h2 id="briefs-heading" class="section-heading">Where things stand</h2>
-  ${briefsHtml}
-</section>
-<section class="cockpit-section" aria-labelledby="facts-heading">
-  <h2 id="facts-heading" class="section-heading">Key facts</h2>
-  ${factsHtml}
 </section>`;
 }
 
