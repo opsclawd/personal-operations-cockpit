@@ -122,6 +122,8 @@ function parseReferenceFilterParams(searchParams: URLSearchParams): ReferenceFil
   };
 }
 
+const SAFE_MORNING_ERROR_MESSAGE =
+  'Unable to load Morning view right now. Please try again.';
 const SAFE_REFERENCE_ERROR_MESSAGE =
   'Unable to load Reference data right now. Please try again.';
 const SAFE_TASKS_ERROR_MESSAGE =
@@ -276,14 +278,18 @@ export function createCockpitDashboardRoutes(
     }
 
     if (method === 'GET' && pathname === '/api/views/morning' && deps.morningViewUseCase) {
-      const data = await deps.morningViewUseCase.execute({
-        now: nowIso,
-        timeZone,
-        ...(deps.staleThresholdMinutes !== undefined
-          ? { staleThresholdMinutes: deps.staleThresholdMinutes }
-          : {})
-      });
-      return jsonResponse(200, data);
+      try {
+        const data = await deps.morningViewUseCase.execute({
+          now: nowIso,
+          timeZone,
+          ...(deps.staleThresholdMinutes !== undefined
+            ? { staleThresholdMinutes: deps.staleThresholdMinutes }
+            : {})
+        });
+        return jsonResponse(200, data);
+      } catch {
+        return jsonResponse(500, { error: SAFE_MORNING_ERROR_MESSAGE });
+      }
     }
 
     if (method === 'GET' && pathname === '/api/views/tasks' && deps.allTasksViewUseCase) {
@@ -417,6 +423,27 @@ export function createCockpitDashboardRoutes(
       try {
         bundle = await renderViewBundle(pathname, searchParams, deps, nowIso, timeZone);
       } catch (err) {
+        if (pathname === '/') {
+          return htmlResponse(
+            500,
+            renderCockpitShell({
+              activeTab: 'morning',
+              generatedAt: nowIso,
+              timeZone,
+              needsReviewCount: 0,
+              syncBanner: {
+                state: 'never_synced',
+                summaryText: 'Sync status unavailable.',
+                remediationCommands: []
+              },
+              mainHtml: renderMorningMain(
+                { kind: 'error', message: SAFE_MORNING_ERROR_MESSAGE },
+                timeZone
+              ),
+              title: 'Morning — Personal Operations Cockpit'
+            })
+          );
+        }
         if (pathname === '/reference') {
           return htmlResponse(
             500,

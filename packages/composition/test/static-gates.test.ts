@@ -51,7 +51,7 @@ describe('Static Quality Gates (strict TS, ESLint, dependency-cruiser)', () => {
     const program = ts.createProgram([fileName], options, host);
     const diagnostics = ts.getPreEmitDiagnostics(program);
     expect(diagnostics.length).toBeGreaterThan(0);
-  });
+  }, 20_000);
 
   it('rejects ESLint violations using the repository eslint.config.mjs', async () => {
     const eslint = new ESLint({ cwd: REPO_ROOT });

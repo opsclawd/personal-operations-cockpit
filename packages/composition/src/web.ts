@@ -18,7 +18,8 @@ import {
 } from '@cockpit/application';
 import {
   assertValidIanaTimeZone,
-  DEFAULT_OPERATOR_TIME_ZONE
+  DEFAULT_OPERATOR_TIME_ZONE,
+  type IsoDateTimeString
 } from '@cockpit/domain';
 import {
   createPrismaClient,
@@ -98,6 +99,7 @@ function parseStaleThresholdMinutes(
 export interface WebCompositionRootOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly databaseUrl?: string;
+  readonly now?: () => IsoDateTimeString;
 }
 
 export interface WebCompositionRoot {
@@ -159,7 +161,8 @@ export function createWebCompositionRoot(
     handledViewUseCase,
     triageCommandUseCase,
     timeZone,
-    ...(staleThresholdMinutes !== undefined ? { staleThresholdMinutes } : {})
+    ...(staleThresholdMinutes !== undefined ? { staleThresholdMinutes } : {}),
+    ...(options.now !== undefined ? { now: options.now } : {})
   });
 
   const server: Server = createServer(async (req, res) => {
