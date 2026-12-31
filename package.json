@@ -16,6 +16,7 @@
     "test:replay": "pnpm --filter @cockpit/application test -- replay-14-day-deduplication.test.ts",
     "test:filter-bench": "pnpm --filter @cockpit/presentation test -- reference-filter-benchmark.e2e.test.ts",
     "test:visual": "pnpm --filter @cockpit/presentation test -- visual-conformance.e2e.test.ts",
+    "test:epic-integration": "pnpm --filter @cockpit/composition test -- epic-e2e-journey.integration.test.ts epic-contracts.integration.test.ts epic-negative-resilience.integration.test.ts && pnpm --filter @cockpit/presentation test -- epic-visual-accessibility.e2e.test.ts",
     "boundaries": "depcruise --config .dependency-cruiser.cjs packages",
     "backup:db": "bash scripts/backup-postgres.sh",
     "verify:nlm-cli": "bash scripts/verify-nlm-cli-contract.sh"

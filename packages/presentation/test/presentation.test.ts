@@ -782,9 +782,16 @@ describe('Presentation layer rendering, client script, and HTTP route dispatch',
       }
     } as unknown as GetHandledViewUseCase;
 
+    const failingMorningUseCase = {
+      execute: async () => {
+        throw new Error('ECONNREFUSED postgres://secret-morning');
+      }
+    } as unknown as GetMorningViewUseCase;
+
     const dispatch = createCockpitDashboardRoutes({
       healthUseCase: new GetCockpitHealthUseCase({ ping: async () => true }),
       syncRunRepository: syncRepo,
+      morningViewUseCase: failingMorningUseCase,
       allTasksViewUseCase: failingTasksUseCase,
       handledViewUseCase: failingHandledUseCase,
       triageCommandUseCase: new ExecuteCockpitTriageCommandUseCase(
@@ -795,6 +802,16 @@ describe('Presentation layer rendering, client script, and HTTP route dispatch',
       timeZone: 'America/Toronto',
       now: () => NOW
     });
+
+    const morningErrRes = await dispatch('GET', '/');
+    expect(morningErrRes.statusCode).toBe(500);
+    expect(morningErrRes.body).toContain('Unable to load Morning view right now.');
+    expect(morningErrRes.body).not.toContain('secret-morning');
+
+    const morningApiErrRes = await dispatch('GET', '/api/views/morning');
+    expect(morningApiErrRes.statusCode).toBe(500);
+    expect(morningApiErrRes.body).toContain('Unable to load Morning view right now.');
+    expect(morningApiErrRes.body).not.toContain('secret-morning');
 
     const tasksErrRes = await dispatch('GET', '/tasks');
     expect(tasksErrRes.statusCode).toBe(500);
