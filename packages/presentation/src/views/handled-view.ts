@@ -11,10 +11,11 @@ export type HandledRenderState =
   | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'success'; readonly data: HandledViewDto };
 
-function formatTaskOriginMeta(task: TaskDto): string {
+function renderTaskOriginMeta(task: TaskDto): string {
+  const pillarHtml = `<span class="pillar-pill">${escapeHtml(task.primaryPillar)}</span>`;
   return task.subtopic
-    ? `${task.primaryPillar}, ${task.subtopic}`
-    : task.primaryPillar;
+    ? `${pillarHtml} <span>${escapeHtml(task.subtopic)}</span>`
+    : pillarHtml;
 }
 
 function renderHandledLoading(): string {
@@ -70,7 +71,7 @@ export function renderHandledMain(
             return `<div class="handled-row" data-task-id="${escapeHtml(t.id)}">
   <div class="handled-row-main">
     <div class="handled-row-title">${escapeHtml(t.title)}</div>
-    <div class="handled-row-sub">${escapeHtml(formatTaskOriginMeta(t))}</div>
+    <div class="handled-row-sub">${renderTaskOriginMeta(t)}</div>
   </div>
   <div class="handled-row-meta">${escapeHtml(wakeText)}</div>
   <button type="button" class="btn-ice" data-triage-action="reopen" data-task-id="${escapeHtml(t.id)}" data-task-title="${escapeHtml(t.title)}">Reopen</button>
@@ -97,7 +98,7 @@ export function renderHandledMain(
             return `<div class="handled-row" data-task-id="${escapeHtml(t.id)}">
   <div class="handled-row-main">
     <div class="handled-row-title">${escapeHtml(t.title)}</div>
-    <div class="handled-row-sub">${escapeHtml(formatTaskOriginMeta(t))}</div>
+    <div class="handled-row-sub">${renderTaskOriginMeta(t)}</div>
   </div>
   <div class="handled-row-meta">${escapeHtml(statusText)}</div>
   <button type="button" class="btn-ice" data-triage-action="reopen" data-task-id="${escapeHtml(t.id)}" data-task-title="${escapeHtml(t.title)}">Reopen</button>
@@ -119,7 +120,7 @@ export function renderHandledMain(
             return `<div class="handled-row" data-task-id="${escapeHtml(t.id)}">
   <div class="handled-row-main">
     <div class="handled-row-title">${escapeHtml(t.title)}</div>
-    <div class="handled-row-sub">${escapeHtml(formatTaskOriginMeta(t))}</div>
+    <div class="handled-row-sub">${renderTaskOriginMeta(t)}</div>
   </div>
   <div class="handled-row-meta">${escapeHtml(dismissedText)}</div>
   <button type="button" class="btn-ice" data-triage-action="reopen" data-task-id="${escapeHtml(t.id)}" data-task-title="${escapeHtml(t.title)}">Reopen</button>
@@ -138,7 +139,7 @@ export function renderHandledMain(
             return `<div class="handled-row" data-task-id="${escapeHtml(t.id)}">
   <div class="handled-row-main">
     <div class="handled-row-title">${escapeHtml(t.title)}</div>
-    <div class="handled-row-sub">${escapeHtml(formatTaskOriginMeta(t))}</div>
+    <div class="handled-row-sub">${renderTaskOriginMeta(t)}</div>
   </div>
   <div class="handled-row-meta">Merged into: ${escapeHtml(parentLabel)}</div>
   <button type="button" class="btn-ice" data-triage-action="unmerge" data-task-id="${escapeHtml(t.id)}" data-task-title="${escapeHtml(t.title)}">Unmerge</button>

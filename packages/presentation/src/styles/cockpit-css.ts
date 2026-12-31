@@ -1120,6 +1120,10 @@ a:focus-visible,
   font-family: var(--font-sans);
 }
 
+.pillar-pill.inline-edit-trigger {
+  font-family: var(--font-mono);
+}
+
 .inline-edit-trigger:hover {
   border-color: var(--ink-secondary);
 }
@@ -1653,8 +1657,8 @@ a:focus-visible,
   font-size: 13px;
 }
 
-/* Responsive Breakpoints (mobile-375) */
-@media (max-width: 959px) {
+/* Responsive Breakpoints (tablet 768-1023px stacked, >= 1024px full desktop) */
+@media (max-width: 1023px) {
   .tasks-top-split {
     grid-template-columns: 1fr;
   }

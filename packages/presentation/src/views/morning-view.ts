@@ -22,6 +22,12 @@ function renderPriorityBadge(task: TaskDto): string {
 function renderNowCard(task: TaskDto, todayLocal: string): string {
   const due = formatDueStatus(task.dueDate, todayLocal);
   const dueClass = due.isOverdue ? 'due-label is-overdue' : 'due-label';
+  const dueLocked = task.lockedFields.includes('dueDate')
+    ? ' <span class="lock-indicator" title="Locked against sync overwrite" aria-label="Locked">🔒</span>'
+    : '';
+  const pillarLocked = task.lockedFields.includes('primaryPillar')
+    ? ' <span class="lock-indicator" title="Locked against sync overwrite" aria-label="Locked">🔒</span>'
+    : '';
   const extraSources =
     task.sourceNotebooks.length > 1
       ? `<span class="provenance-badge" title="Cited in ${task.sourceNotebooks.length} notebooks">+${task.sourceNotebooks.length - 1}</span>`
@@ -33,12 +39,12 @@ function renderNowCard(task: TaskDto, todayLocal: string): string {
   return `<article class="now-card" data-task-id="${escapeHtml(task.id)}">
   <div>
     <div class="now-card-top">
-      <span class="${dueClass}">${escapeHtml(due.label)}</span>
+      <span class="${dueClass}">${escapeHtml(due.label)}${dueLocked}</span>
       ${renderPriorityBadge(task)}
     </div>
     <h3 class="now-card-title">${escapeHtml(task.title)}</h3>
     <div class="meta-row">
-      <span class="pillar-pill">${escapeHtml(task.primaryPillar)}</span>
+      <span class="pillar-pill">${escapeHtml(task.primaryPillar)}${pillarLocked}</span>
       ${subtopicHtml}
       ${extraSources}
     </div>

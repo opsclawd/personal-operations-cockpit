@@ -12,6 +12,10 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "test": "pnpm -r --if-present test",
+    "test:invariants": "pnpm --filter @cockpit/domain test -- six-invariants.fast.test.ts",
+    "test:replay": "pnpm --filter @cockpit/application test -- replay-14-day-deduplication.test.ts",
+    "test:filter-bench": "pnpm --filter @cockpit/presentation test -- reference-filter-benchmark.e2e.test.ts",
+    "test:visual": "pnpm --filter @cockpit/presentation test -- visual-conformance.e2e.test.ts",
     "boundaries": "depcruise --config .dependency-cruiser.cjs packages",
     "backup:db": "bash scripts/backup-postgres.sh",
     "verify:nlm-cli": "bash scripts/verify-nlm-cli-contract.sh"

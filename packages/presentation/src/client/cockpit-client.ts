@@ -388,7 +388,8 @@ export const COCKPIT_CLIENT_JS = `(function () {
           category: fact.category,
           status: fact.status,
           haystack: haystack,
-          rowEl: rowEl
+          rowEl: rowEl,
+          hidden: Boolean(rowEl.hidden)
         });
       }
 
@@ -401,15 +402,20 @@ export const COCKPIT_CLIENT_JS = `(function () {
         toggleBtns: toggleBtns,
         ledgerEl: ledgerEl,
         emptyEl: emptyEl,
+        sectionHidden: Boolean(sectionEl.hidden),
+        ledgerHidden: ledgerEl ? Boolean(ledgerEl.hidden) : false,
+        emptyHidden: emptyEl ? Boolean(emptyEl.hidden) : false,
         facts: factEntries
       });
     }
 
+    var filterEmptyEl = document.getElementById('ref-filter-empty');
     refIndex = {
       root: root,
       factsById: factsById,
       sections: sections,
-      filterEmptyEl: document.getElementById('ref-filter-empty')
+      filterEmptyEl: filterEmptyEl,
+      filterEmptyHidden: filterEmptyEl ? Boolean(filterEmptyEl.hidden) : false
     };
 
     var catSelect = document.getElementById('ref-category-filter');
@@ -474,7 +480,10 @@ export const COCKPIT_CLIENT_JS = `(function () {
     for (var i = 0; i < refIndex.sections.length; i++) {
       var sec = refIndex.sections[i];
       if (activePillar !== 'all' && sec.pillar !== activePillar) {
-        sec.sectionEl.hidden = true;
+        if (!sec.sectionHidden) {
+          sec.sectionEl.hidden = true;
+          sec.sectionHidden = true;
+        }
         continue;
       }
 
@@ -487,28 +496,41 @@ export const COCKPIT_CLIENT_JS = `(function () {
           (includeArchived || entry.status === 'active') &&
           (activeCategory === 'all' || entry.category === activeCategory) &&
           (q === '' || entry.haystack.indexOf(q) !== -1);
-        entry.rowEl.hidden = !visible;
+        var nextHidden = !visible;
+        if (entry.hidden !== nextHidden) {
+          entry.rowEl.hidden = nextHidden;
+          entry.hidden = nextHidden;
+        }
         if (visible) {
           visibleCount += 1;
         }
       }
 
-      if (sec.ledgerEl) {
-        sec.ledgerEl.hidden = visibleCount === 0;
+      var nextLedgerHidden = visibleCount === 0;
+      if (sec.ledgerEl && sec.ledgerHidden !== nextLedgerHidden) {
+        sec.ledgerEl.hidden = nextLedgerHidden;
+        sec.ledgerHidden = nextLedgerHidden;
       }
-      if (sec.emptyEl) {
-        sec.emptyEl.hidden = visibleCount > 0;
+      var nextEmptyHidden = visibleCount > 0;
+      if (sec.emptyEl && sec.emptyHidden !== nextEmptyHidden) {
+        sec.emptyEl.hidden = nextEmptyHidden;
+        sec.emptyHidden = nextEmptyHidden;
       }
 
       var sectionVisible = q === '' || briefMatches || visibleCount > 0;
-      sec.sectionEl.hidden = !sectionVisible;
+      var nextSectionHidden = !sectionVisible;
+      if (sec.sectionHidden !== nextSectionHidden) {
+        sec.sectionEl.hidden = nextSectionHidden;
+        sec.sectionHidden = nextSectionHidden;
+      }
       if (sectionVisible) {
         anySectionVisible = true;
       }
     }
 
-    if (refIndex.filterEmptyEl) {
+    if (refIndex.filterEmptyEl && refIndex.filterEmptyHidden !== anySectionVisible) {
       refIndex.filterEmptyEl.hidden = anySectionVisible;
+      refIndex.filterEmptyHidden = anySectionVisible;
     }
   }
 
