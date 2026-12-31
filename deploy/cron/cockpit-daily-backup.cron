@@ -1,0 +1,2 @@
+# Daily automated PostgreSQL pg_dump backup for Personal Operations Cockpit (02:30 UTC)
+30 2 * * * root cd /app && /bin/bash scripts/backup-postgres.sh >> /var/log/cockpit-backup.log 2>&1

@@ -6,6 +6,7 @@ import {
   PillarStatusBriefDtoSchema,
   ReferenceFactDtoSchema,
   SyncDeltaEnvelopeSchema,
+  SyncRunRecordDtoSchema,
   TaskDtoSchema
 } from '../src/index.js';
 
@@ -173,5 +174,87 @@ describe('@cockpit/contracts strict Zod schemas', () => {
       sourceTaskId: 'TSK-015',
       targetTaskId: 'TSK-014'
     });
+  });
+
+  it('validates SyncRunRecordDtoSchema across running, succeeded, failed_auth, and failed_extraction', () => {
+    const base = {
+      runId: 'run-001',
+      startedAt: SYNC_TS,
+      pillarsChecked: 6,
+      tasksAdded: 1,
+      tasksUpdated: 2,
+      tasksCompleted: 0,
+      factsAdded: 3,
+      factsUpdated: 1,
+      factsCompleted: 0,
+      redactionCount: 0,
+      notebookStates: []
+    };
+
+    expect(
+      SyncRunRecordDtoSchema.parse({
+        ...base,
+        status: 'running'
+      })
+    ).toMatchObject({ runId: 'run-001', status: 'running' });
+
+    expect(
+      SyncRunRecordDtoSchema.parse({
+        ...base,
+        status: 'succeeded',
+        finishedAt: '2026-01-08T15:05:00Z'
+      })
+    ).toMatchObject({ status: 'succeeded' });
+
+    expect(
+      SyncRunRecordDtoSchema.parse({
+        ...base,
+        status: 'failed_auth',
+        finishedAt: '2026-01-08T15:01:00Z',
+        errorSummary: 'NotebookLM session expired',
+        pillarErrors: [
+          {
+            pillar: 'manotick',
+            notebookId: 'nb-1',
+            errorCode: 'AUTH_EXPIRED',
+            message: 'Re-authentication required'
+          }
+        ],
+        remediationHint: 'Run nlm login to refresh credentials.'
+      })
+    ).toMatchObject({ status: 'failed_auth' });
+
+    expect(() =>
+      SyncRunRecordDtoSchema.parse({
+        ...base,
+        status: 'running',
+        finishedAt: '2026-01-08T15:01:00Z'
+      })
+    ).toThrow();
+
+    expect(() =>
+      SyncRunRecordDtoSchema.parse({
+        ...base,
+        status: 'succeeded'
+      })
+    ).toThrow();
+
+    expect(() =>
+      SyncRunRecordDtoSchema.parse({
+        ...base,
+        status: 'failed_extraction',
+        finishedAt: '2026-01-08T14:59:00Z',
+        errorSummary: 'Extraction failed',
+        remediationHint: 'Retry'
+      })
+    ).toThrow();
+
+    expect(() =>
+      SyncRunRecordDtoSchema.parse({
+        ...base,
+        status: 'failed_auth',
+        finishedAt: '2026-01-08T15:01:00Z'
+      })
+    ).toThrow();
   });
 });

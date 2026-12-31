@@ -1,0 +1,14 @@
+{
+  "runUuid": "906c7b55-f4bc-423e-8162-1298103c977c",
+  "phase": "validate",
+  "kind": "timeout",
+  "message": "1 validation command(s) failed: test (timed out). See validate/ logs.",
+  "canRetry": true,
+  "suggestedAction": "Open the validate phase logs and rerun the failing command(s) locally.",
+  "artifacts": [
+    "validate/3-test.stdout.log",
+    "validate/3-test.stderr.log",
+    "validate/validation-result.json"
+  ],
+  "detectedAt": "2026-12-31T03:03:19.378Z"
+}

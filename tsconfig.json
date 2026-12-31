@@ -5,6 +5,7 @@
     { "path": "packages/contracts" },
     { "path": "packages/application" },
     { "path": "packages/infrastructure" },
-    { "path": "packages/presentation" }
+    { "path": "packages/presentation" },
+    { "path": "packages/composition" }
   ]
 }
