@@ -344,4 +344,80 @@ describe('@cockpit/contracts strict Zod schemas', () => {
       })
     ).toThrow();
   });
+
+  it('validates extended CockpitTriageCommandDtoSchema and enforces SNOOZE_TASK exactly-one-of invariant', () => {
+    expect(
+      CockpitTriageCommandDtoSchema.parse({
+        type: 'SNOOZE_TASK',
+        taskId: 'TSK-014',
+        preset: 'morning_not_now'
+      })
+    ).toMatchObject({ type: 'SNOOZE_TASK', preset: 'morning_not_now' });
+
+    expect(
+      CockpitTriageCommandDtoSchema.parse({
+        type: 'SNOOZE_TASK',
+        taskId: 'TSK-014',
+        wakeDate: '2026-01-15'
+      })
+    ).toMatchObject({ type: 'SNOOZE_TASK', wakeDate: '2026-01-15' });
+
+    // 0 targets -> rejected
+    expect(() =>
+      CockpitTriageCommandDtoSchema.parse({
+        type: 'SNOOZE_TASK',
+        taskId: 'TSK-014'
+      })
+    ).toThrow();
+
+    // Multi-target -> rejected
+    expect(() =>
+      CockpitTriageCommandDtoSchema.parse({
+        type: 'SNOOZE_TASK',
+        taskId: 'TSK-014',
+        preset: 'tomorrow',
+        wakeDate: '2026-01-15'
+      })
+    ).toThrow();
+
+    expect(
+      CockpitTriageCommandDtoSchema.parse({
+        type: 'UNDO_TASK_TRIAGE',
+        token: 'undo-1-1700000000000'
+      })
+    ).toMatchObject({ type: 'UNDO_TASK_TRIAGE' });
+
+    expect(
+      CockpitTriageCommandDtoSchema.parse({
+        type: 'UPDATE_TASK_FIELDS',
+        taskId: 'TSK-014',
+        title: 'Updated title',
+        priority: 'P1'
+      })
+    ).toMatchObject({ type: 'UPDATE_TASK_FIELDS', title: 'Updated title' });
+
+    expect(
+      CockpitTriageCommandDtoSchema.parse({
+        type: 'UPDATE_REFERENCE_FACT',
+        factId: 'REF-009',
+        label: 'Closing Wire',
+        pinned: true
+      })
+    ).toMatchObject({ type: 'UPDATE_REFERENCE_FACT', label: 'Closing Wire', pinned: true });
+
+    expect(
+      CockpitTriageCommandDtoSchema.parse({
+        type: 'UNLOCK_REFERENCE_FACT_FIELDS',
+        factId: 'REF-009',
+        fields: ['label']
+      })
+    ).toMatchObject({ type: 'UNLOCK_REFERENCE_FACT_FIELDS' });
+
+    expect(
+      CockpitTriageCommandDtoSchema.parse({
+        type: 'RESTORE_REFERENCE_FACT',
+        factId: 'REF-009'
+      })
+    ).toMatchObject({ type: 'RESTORE_REFERENCE_FACT' });
+  });
 });
