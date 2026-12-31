@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   addBusinessDays,
+  addCalendarDays,
   computeDefaultNextChaseDate,
   DomainValidationError,
   isBusinessDay,
   parseCalendarDate,
+  parseLocalTime,
+  resolveLocalTimeInTimeZone,
   toCalendarDateInTimeZone
 } from '../src/index.js';
 
@@ -54,5 +57,29 @@ describe('temporal primitives and Mon-Fri business-day arithmetic', () => {
     ).toBe('2026-01-13');
 
     expect(() => addBusinessDays('2026-01-05', -1)).toThrow(DomainValidationError);
+  });
+
+  it('adds calendar days and resolves 07:00 IANA local wake-up across DST transitions', () => {
+    expect(addCalendarDays('2026-01-30', 2)).toBe('2026-02-01');
+    expect(addCalendarDays('2026-03-01', -1)).toBe('2026-02-28');
+    expect(() => addCalendarDays('2026-01-05', 1.5)).toThrow(DomainValidationError);
+
+    expect(parseLocalTime('07:00')).toBe('07:00');
+    expect(() => parseLocalTime('24:00')).toThrow(DomainValidationError);
+
+    // Winter EST (-05:00): 07:00 Toronto -> 12:00:00.000Z
+    expect(resolveLocalTimeInTimeZone('2026-01-10', '07:00', 'America/Toronto')).toBe(
+      '2026-01-10T12:00:00.000Z'
+    );
+
+    // DST spring-forward on 2026-03-08 (EDT -04:00): 07:00 Toronto -> 11:00:00.000Z
+    expect(resolveLocalTimeInTimeZone('2026-03-08', '07:00', 'America/Toronto')).toBe(
+      '2026-03-08T11:00:00.000Z'
+    );
+
+    // DST fall-back on 2026-11-01 (EST -05:00): 07:00 Toronto -> 12:00:00.000Z
+    expect(resolveLocalTimeInTimeZone('2026-11-01', '07:00', 'America/Toronto')).toBe(
+      '2026-11-01T12:00:00.000Z'
+    );
   });
 });

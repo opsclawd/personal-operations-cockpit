@@ -247,6 +247,11 @@ export function recordTaskChased(
   timeZone: string,
   intervalBusinessDays = 2
 ): Task {
+  if (task.status === 'done' || task.status === 'dismissed' || task.status === 'merged') {
+    throw new DomainInvariantError(
+      `Cannot record chase on task "${task.id}" with terminal status "${task.status}".`
+    );
+  }
   if (!isDelegatedOwner(task.owner)) {
     throw new DomainInvariantError(
       `Cannot record chase on task "${task.id}" because owner is "${task.owner}".`
@@ -262,7 +267,8 @@ export function recordTaskChased(
   return Object.freeze({
     ...task,
     lastChasedAt: validatedChasedAt,
-    nextChaseDate
+    nextChaseDate,
+    needsReview: false
   });
 }
 

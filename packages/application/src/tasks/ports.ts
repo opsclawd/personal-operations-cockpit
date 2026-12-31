@@ -1,6 +1,8 @@
 import type { TaskQueryFilterDto } from '@cockpit/contracts';
 import type { Task, TaskId } from '@cockpit/domain';
 
+export * from './undo-store.js';
+
 export interface ITaskRepository {
   nextId(): Promise<TaskId>;
   findById(id: TaskId): Promise<Task | null>;
