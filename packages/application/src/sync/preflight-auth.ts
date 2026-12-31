@@ -2,6 +2,7 @@ import type { SyncFailureAlertDto, SyncRunRecordDto } from '@cockpit/contracts';
 import {
   DomainValidationError,
   parseIsoDateTime,
+  redactSecrets,
   type IsoDateTimeString
 } from '@cockpit/domain';
 import type {
@@ -123,10 +124,11 @@ export class RunSyncPreflightAuthUseCase {
     const remediationHint = formatRemediationHint(remediationCommands);
     const exitDetail =
       authStatus.exitCode !== undefined ? ` (exit code ${authStatus.exitCode})` : '';
-    const message =
+    const rawMessage =
       authStatus.message && authStatus.message.trim().length > 0
         ? authStatus.message.trim()
         : `NotebookLM pre-flight authentication check failed${exitDetail}.`;
+    const message = redactSecrets(rawMessage).redactedText;
 
     const syncRun: SyncRunRecordDto = {
       runId,

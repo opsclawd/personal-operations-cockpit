@@ -126,6 +126,48 @@ describe('RunSyncPreflightAuthUseCase', () => {
     });
   });
 
+  it('redacts leaked cookies or Bearer tokens in auth failure messages before persistence or alerting', async () => {
+    const recordedRuns: SyncRunRecordDto[] = [];
+    const alerts: SyncFailureAlertDto[] = [];
+    const rawCookie = 'g.a00000001234567890abcdef1234567890';
+    const rawBearer = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0In0.sig1234567890abcd';
+
+    const useCase = new RunSyncPreflightAuthUseCase({
+      knowledgeSource: {
+        checkAuth: async () => ({
+          authenticated: false,
+          exitCode: 2,
+          message: `Auth failed with __Secure-1PSID=${rawCookie} and Bearer ${rawBearer}`
+        }),
+        listNotebooks: async () => [],
+        fetchNotebookSnapshot: async () => {
+          throw new Error('Must not query');
+        }
+      },
+      syncRunRepository: makeRepo(recordedRuns),
+      alertChannel: {
+        notifySyncFailure: async (alert) => {
+          alerts.push(alert);
+        },
+        notifySecurityFindings: async () => undefined
+      },
+      now: () => '2026-01-08T06:30:05Z'
+    });
+
+    const result = await useCase.execute({
+      runId: 'run-preflight-redact',
+      startedAt: '2026-01-08T06:30:00Z'
+    });
+
+    expect(result.passed).toBe(false);
+    expect(recordedRuns[0]?.errorMessage).not.toContain(rawCookie);
+    expect(recordedRuns[0]?.errorMessage).not.toContain(rawBearer);
+    expect(recordedRuns[0]?.errorMessage).toContain('[REDACTED:BROWSER_COOKIE]');
+    expect(recordedRuns[0]?.errorMessage).toContain('[REDACTED:BEARER_TOKEN]');
+    expect(alerts[0]?.message).not.toContain(rawCookie);
+    expect(alerts[0]?.message).not.toContain(rawBearer);
+  });
+
   it('rejects invalid runId or timestamp deterministically (NEG-1)', async () => {
     const useCase = new RunSyncPreflightAuthUseCase({
       knowledgeSource: {

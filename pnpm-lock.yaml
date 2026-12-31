@@ -30,6 +30,18 @@ importers:
         specifier: ^3.0.8
         version: 3.2.7(@types/node@22.20.8)(jiti@2.7.0)
 
+  apps/sync-worker:
+    dependencies:
+      '@cockpit/application':
+        specifier: workspace:*
+        version: link:../../packages/application
+      '@cockpit/composition':
+        specifier: workspace:*
+        version: link:../../packages/composition
+      '@cockpit/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+
   packages/application:
     dependencies:
       '@cockpit/contracts':

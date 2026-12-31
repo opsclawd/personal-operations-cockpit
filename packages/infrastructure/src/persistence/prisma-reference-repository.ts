@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { IReferenceRepository } from '@cockpit/application';
 import {
   ReferenceFactQueryFilterDtoSchema,
@@ -18,9 +18,10 @@ import {
   toPrismaPillarStatusBriefData,
   toPrismaReferenceFactData
 } from './mappers.js';
+import { isPrismaClient, type PrismaExecutor } from './prisma-client.js';
 
 export class PrismaReferenceRepository implements IReferenceRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: PrismaExecutor) {}
 
   async nextFactId(): Promise<ReferenceFactId> {
     const rows = await this.prisma.$queryRaw<Array<{ seq: string }>>`
@@ -82,15 +83,26 @@ export class PrismaReferenceRepository implements IReferenceRepository {
       return;
     }
     const payloads = facts.map(toPrismaReferenceFactData);
-    await this.prisma.$transaction(
-      payloads.map((data) =>
-        this.prisma.referenceFactRecord.upsert({
-          where: { id: data.id },
-          create: data,
-          update: data
-        })
-      )
-    );
+    if (isPrismaClient(this.prisma)) {
+      await this.prisma.$transaction(
+        payloads.map((data) =>
+          this.prisma.referenceFactRecord.upsert({
+            where: { id: data.id },
+            create: data,
+            update: data
+          })
+        )
+      );
+      return;
+    }
+
+    for (const data of payloads) {
+      await this.prisma.referenceFactRecord.upsert({
+        where: { id: data.id },
+        create: data,
+        update: data
+      });
+    }
   }
 
   async findBriefByPillar(pillar: Pillar): Promise<PillarStatusBrief | null> {

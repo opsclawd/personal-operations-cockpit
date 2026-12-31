@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { ITaskRepository } from '@cockpit/application';
 import { TaskQueryFilterDtoSchema, type TaskQueryFilterDto } from '@cockpit/contracts';
 import {
@@ -8,9 +8,10 @@ import {
   type TaskId
 } from '@cockpit/domain';
 import { toDomainTask, toPrismaTaskData } from './mappers.js';
+import { isPrismaClient, type PrismaExecutor } from './prisma-client.js';
 
 export class PrismaTaskRepository implements ITaskRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: PrismaExecutor) {}
 
   async nextId(): Promise<TaskId> {
     const rows = await this.prisma.$queryRaw<Array<{ seq: string }>>`
@@ -85,14 +86,25 @@ export class PrismaTaskRepository implements ITaskRepository {
       return;
     }
     const payloads = tasks.map(toPrismaTaskData);
-    await this.prisma.$transaction(
-      payloads.map((data) =>
-        this.prisma.taskRecord.upsert({
-          where: { id: data.id },
-          create: data,
-          update: data
-        })
-      )
-    );
+    if (isPrismaClient(this.prisma)) {
+      await this.prisma.$transaction(
+        payloads.map((data) =>
+          this.prisma.taskRecord.upsert({
+            where: { id: data.id },
+            create: data,
+            update: data
+          })
+        )
+      );
+      return;
+    }
+
+    for (const data of payloads) {
+      await this.prisma.taskRecord.upsert({
+        where: { id: data.id },
+        create: data,
+        update: data
+      });
+    }
   }
 }

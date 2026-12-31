@@ -1,4 +1,3 @@
-import type { PrismaClient } from '@prisma/client';
 import type { ISyncRunRepository, SyncLeaseAcquisitionResult } from '@cockpit/application';
 import { SyncRunRecordDtoSchema, type SyncRunRecordDto } from '@cockpit/contracts';
 import {
@@ -15,6 +14,7 @@ import {
   toPrismaNotebookSyncStateData,
   toPrismaSyncRunData
 } from './mappers.js';
+import { isPrismaClient, type PrismaExecutor } from './prisma-client.js';
 
 const GLOBAL_SYNC_LEASE_KEY = 'global-sync-lease';
 const SYNC_LEASE_ADVISORY_LOCK_ID = 72839104;
@@ -27,7 +27,7 @@ function requireNonEmptyId(value: string, fieldName: string): string {
 }
 
 export class PrismaSyncRunRepository implements ISyncRunRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: PrismaExecutor) {}
 
   async findNotebookSyncState(notebookId: string): Promise<NotebookSyncState | null> {
     const validId = requireNonEmptyId(notebookId, 'notebookId');
@@ -57,7 +57,7 @@ export class PrismaSyncRunRepository implements ISyncRunRepository {
     const validRun = SyncRunRecordDtoSchema.parse(run);
     const data = toPrismaSyncRunData(validRun);
 
-    await this.prisma.$transaction(async (tx) => {
+    const runInScope = async (tx: PrismaExecutor): Promise<void> => {
       const existing = await tx.syncRunRecord.findUnique({
         where: { runId: validRun.runId }
       });
@@ -96,7 +96,13 @@ export class PrismaSyncRunRepository implements ISyncRunRepository {
       throw new DomainInvariantError(
         `SyncRun "${validRun.runId}" is already recorded with status "${existing.status}" and cannot be modified in the append-only audit store.`
       );
-    });
+    };
+
+    if (isPrismaClient(this.prisma)) {
+      await this.prisma.$transaction(runInScope);
+    } else {
+      await runInScope(this.prisma);
+    }
   }
 
   async findSyncRunById(runId: string): Promise<SyncRunRecordDto | null> {
@@ -156,7 +162,7 @@ export class PrismaSyncRunRepository implements ISyncRunRepository {
     const staleBefore = new Date(nowDate.getTime() - staleTimeoutMinutes * 60_000);
     const leaseExpiresAt = new Date(nowDate.getTime() + staleTimeoutMinutes * 60_000);
 
-    return this.prisma.$transaction(async (tx) => {
+    const runInScope = async (tx: PrismaExecutor): Promise<SyncLeaseAcquisitionResult> => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${SYNC_LEASE_ADVISORY_LOCK_ID})`;
 
       const staleRuns = await tx.syncRunRecord.findMany({
@@ -218,7 +224,11 @@ export class PrismaSyncRunRepository implements ISyncRunRepository {
         acquired: true,
         expiredStaleRunIds: Object.freeze(expiredStaleRunIds)
       });
-    });
+    };
+
+    return isPrismaClient(this.prisma)
+      ? this.prisma.$transaction(runInScope)
+      : runInScope(this.prisma);
   }
 
   async releaseSyncLease(runId: string): Promise<void> {
