@@ -1,12 +1,25 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
+  ExecuteCockpitTriageCommandUseCase,
+  GetAllTasksViewUseCase,
   GetCockpitHealthUseCase,
+  GetHandledViewUseCase,
+  GetMorningViewUseCase,
+  GetReferenceViewUseCase,
+  InMemoryTriageUndoStore,
+  ReferenceFactCommandHandler,
+  TaskLifecycleCommandHandler,
+  TaskMergeHandler,
   type ICoreRepository,
   type IReferenceRepository,
   type ISyncRunRepository,
   type ITaskRepository
 } from '@cockpit/application';
+import {
+  assertValidIanaTimeZone,
+  DEFAULT_OPERATOR_TIME_ZONE
+} from '@cockpit/domain';
 import {
   createPrismaClient,
   enforceSingleOperatorHttpAccess,
@@ -18,6 +31,69 @@ import {
   type AccessBoundaryConfig
 } from '@cockpit/infrastructure';
 import { createCockpitDashboardRoutes } from '@cockpit/presentation';
+
+const MAX_JSON_BODY_BYTES = 1_048_576;
+
+class PayloadTooLargeError extends Error {
+  constructor(message = 'Request body too large') {
+    super(message);
+    this.name = 'PayloadTooLargeError';
+  }
+}
+
+function readRequestBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    let settled = false;
+
+    const fail = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
+    req.on('data', (chunk: Buffer) => {
+      if (settled) return;
+      totalBytes += chunk.length;
+      if (totalBytes > MAX_JSON_BODY_BYTES) {
+        const err = new PayloadTooLargeError('Request body too large');
+        fail(err);
+        req.resume();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks).toString('utf8'));
+    });
+    req.on('error', (err) => {
+      fail(err);
+    });
+  });
+}
+
+function parseStaleThresholdMinutes(
+  env: Readonly<Record<string, string | undefined>>
+): number | undefined {
+  const rawMinutes = env.COCKPIT_SYNC_STALE_THRESHOLD_MINUTES;
+  if (rawMinutes !== undefined && rawMinutes.trim().length > 0) {
+    const parsed = Number(rawMinutes);
+    if (Number.isInteger(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  const rawHours = env.COCKPIT_SYNC_STALE_THRESHOLD_HOURS;
+  if (rawHours !== undefined && rawHours.trim().length > 0) {
+    const parsed = Number(rawHours);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return Math.round(parsed * 60);
+    }
+  }
+  return undefined;
+}
 
 export interface WebCompositionRootOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
@@ -49,10 +125,41 @@ export function createWebCompositionRoot(
   const referenceRepository: IReferenceRepository = new PrismaReferenceRepository(prisma);
   const syncRunRepository: ISyncRunRepository = new PrismaSyncRunRepository(prisma);
 
+  const timeZone = assertValidIanaTimeZone(
+    env.COCKPIT_TIME_ZONE ?? DEFAULT_OPERATOR_TIME_ZONE
+  );
+  const staleThresholdMinutes = parseStaleThresholdMinutes(env);
+
+  const undoStore = new InMemoryTriageUndoStore(5_000);
+  const taskLifecycleHandler = new TaskLifecycleCommandHandler(taskRepository, undoStore);
+  const taskMergeHandler = new TaskMergeHandler(taskRepository);
+  const referenceFactHandler = new ReferenceFactCommandHandler(referenceRepository);
+
   const healthUseCase = new GetCockpitHealthUseCase(coreRepository);
+  const morningViewUseCase = new GetMorningViewUseCase(taskRepository, syncRunRepository);
+  const allTasksViewUseCase = new GetAllTasksViewUseCase(taskRepository, syncRunRepository);
+  const referenceViewUseCase = new GetReferenceViewUseCase(
+    referenceRepository,
+    syncRunRepository,
+    taskRepository
+  );
+  const handledViewUseCase = new GetHandledViewUseCase(taskRepository, syncRunRepository);
+  const triageCommandUseCase = new ExecuteCockpitTriageCommandUseCase(
+    taskLifecycleHandler,
+    taskMergeHandler,
+    referenceFactHandler
+  );
+
   const dispatchRoute = createCockpitDashboardRoutes({
     healthUseCase,
-    syncRunRepository
+    syncRunRepository,
+    morningViewUseCase,
+    allTasksViewUseCase,
+    referenceViewUseCase,
+    handledViewUseCase,
+    triageCommandUseCase,
+    timeZone,
+    ...(staleThresholdMinutes !== undefined ? { staleThresholdMinutes } : {})
   });
 
   const server: Server = createServer(async (req, res) => {
@@ -62,14 +169,27 @@ export function createWebCompositionRoot(
 
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
-      const response = await dispatchRoute(req.method ?? 'GET', url.pathname);
+      const method = req.method ?? 'GET';
+      const body = method === 'POST' ? await readRequestBody(req) : undefined;
+      const response = await dispatchRoute(method, url.pathname, {
+        search: url.search,
+        ...(body !== undefined ? { body } : {})
+      });
       res.statusCode = response.statusCode;
       res.setHeader('Content-Type', response.contentType);
       res.end(response.body);
-    } catch {
-      res.statusCode = 500;
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.end(JSON.stringify({ error: 'Internal Server Error' }));
+    } catch (err) {
+      if (!res.headersSent && !res.destroyed) {
+        const statusCode = err instanceof PayloadTooLargeError ? 413 : 500;
+        const message =
+          err instanceof PayloadTooLargeError ? 'Payload Too Large' : 'Internal Server Error';
+        res.statusCode = statusCode;
+        if (statusCode === 413) {
+          res.setHeader('Connection', 'close');
+        }
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify({ error: message }));
+      }
     }
   });
 

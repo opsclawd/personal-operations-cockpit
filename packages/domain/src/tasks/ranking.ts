@@ -177,6 +177,20 @@ export function selectChaseLists(
   });
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+function formatShortCalendarDate(date: CalendarDate): string {
+  const [yStr, mStr, dStr] = date.split('-');
+  const year = Number(yStr);
+  const month = Number(mStr);
+  const day = Number(dStr);
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  const weekday = WEEKDAYS[utc.getUTCDay()] ?? '';
+  const monthName = MONTHS[month - 1] ?? '';
+  return `${weekday} ${day} ${monthName}`;
+}
+
 export function buildPillarActivityGrid(
   tasks: readonly Task[],
   todayLocal: CalendarDate
@@ -186,10 +200,22 @@ export function buildPillarActivityGrid(
   const { chaseTodayTasks } = selectChaseLists(tasks, validToday);
   const due14 = selectDueWithin14Days(tasks, validToday);
 
+  const nowPillars = new Set<Pillar>(nowTasks.map((t) => t.primaryPillar));
+  const chaseByPillar = new Map<Pillar, readonly Task[]>();
+  for (const task of chaseTodayTasks) {
+    const existing = chaseByPillar.get(task.primaryPillar) ?? [];
+    chaseByPillar.set(task.primaryPillar, [...existing, task]);
+  }
+  const due14ByPillar = new Map<Pillar, readonly Task[]>();
+  for (const task of due14) {
+    const existing = due14ByPillar.get(task.primaryPillar) ?? [];
+    due14ByPillar.set(task.primaryPillar, [...existing, task]);
+  }
+
   const activePillars = new Set<Pillar>([
-    ...nowTasks.map((t) => t.primaryPillar),
-    ...chaseTodayTasks.map((t) => t.primaryPillar),
-    ...due14.map((t) => t.primaryPillar)
+    ...nowPillars,
+    ...chaseByPillar.keys(),
+    ...due14ByPillar.keys()
   ]);
 
   const openTasks = tasks.filter((t) => t.status === 'open');
@@ -202,12 +228,25 @@ export function buildPillarActivityGrid(
       const isNeglected = !activePillars.has(pillar);
       const suggested = pillarOpen[0];
 
-      const statusLine =
-        pillarOpen.length === 0
-          ? 'No open tasks'
-          : isNeglected
-            ? `${pillarOpen.length} open task${pillarOpen.length === 1 ? '' : 's'} — neglected`
-            : `${pillarOpen.length} open task${pillarOpen.length === 1 ? '' : 's'} active`;
+      let statusLine: string;
+      if (nowPillars.has(pillar)) {
+        statusLine = 'You are working on it now.';
+      } else {
+        const chaseTask = chaseByPillar.get(pillar)?.[0];
+        if (chaseTask !== undefined) {
+          const delegateName = extractDelegateName(chaseTask.owner) ?? 'Delegate';
+          statusLine = `Chasing ${delegateName} today.`;
+        } else {
+          const dueTask = due14ByPillar.get(pillar)?.[0];
+          if (dueTask !== undefined && dueTask.dueDate !== undefined) {
+            statusLine = `Next deadline is ${formatShortCalendarDate(dueTask.dueDate)}.`;
+          } else if (suggested !== undefined) {
+            statusLine = `Nothing due soon. Next step: ${suggested.title}`;
+          } else {
+            statusLine = 'Nothing due soon. No open backlog tasks.';
+          }
+        }
+      }
 
       return Object.freeze({
         pillar,

@@ -133,6 +133,14 @@ export class PrismaSyncRunRepository implements ISyncRunRepository {
     return record ? toContractSyncRunRecord(record) : null;
   }
 
+  async findLatestSuccessfulSyncRun(): Promise<SyncRunRecordDto | null> {
+    const record = await this.prisma.syncRunRecord.findFirst({
+      where: { status: 'succeeded' },
+      orderBy: [{ finishedAt: { sort: 'desc', nulls: 'last' } }, { startedAt: 'desc' }]
+    });
+    return record ? toContractSyncRunRecord(record) : null;
+  }
+
   async pruneSyncRunsOlderThan(cutoff: IsoDateTimeString): Promise<number> {
     const validCutoff = parseIsoDateTime(cutoff, 'cutoff');
     const result = await this.prisma.syncRunRecord.deleteMany({

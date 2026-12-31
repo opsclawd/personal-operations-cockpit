@@ -7,18 +7,155 @@ import {
   ReferenceFactDtoSchema,
   ReferenceFactIdSchema
 } from './reference.js';
+import {
+  PillarSyncErrorDtoSchema
+} from './sync.js';
 import { CalendarDateSchema, IsoDateTimeSchema, PillarSchema } from './shared.js';
 import { LockableTaskFieldSchema, TaskDtoSchema, TaskIdSchema, TaskOwnerSchema, TaskPrioritySchema } from './tasks.js';
+
+export const SyncDeltaSummaryDtoSchema = z
+  .object({
+    pillarsChecked: z.number().int().min(0).max(6),
+    tasksAdded: z.number().int().nonnegative(),
+    tasksUpdated: z.number().int().nonnegative(),
+    tasksCompleted: z.number().int().nonnegative(),
+    factsAdded: z.number().int().nonnegative(),
+    factsUpdated: z.number().int().nonnegative(),
+    factsCompleted: z.number().int().nonnegative()
+  })
+  .strict();
+
+export const SyncFailureKindSchema = z.enum(['failed_auth', 'failed_extraction']);
 
 export const SyncHealthBannerDtoSchema = z
   .object({
     state: z.enum(['healthy', 'failed', 'stale', 'never_synced']),
+    failureKind: SyncFailureKindSchema.optional(),
     lastSyncedAt: IsoDateTimeSchema.optional(),
+    lastSuccessfulSyncAt: IsoDateTimeSchema.optional(),
     stalenessMinutes: z.number().int().nonnegative().optional(),
     summaryText: z.string().trim().min(1),
+    deltaSummary: SyncDeltaSummaryDtoSchema.optional(),
+    pillarErrors: z.array(PillarSyncErrorDtoSchema).optional(),
     remediationCommands: z.array(z.string().trim().min(1))
   })
-  .strict();
+  .strict()
+  .superRefine((banner, ctx) => {
+    if (banner.state === 'failed') {
+      if (banner.failureKind === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['failureKind'],
+          message: 'SyncHealthBannerDto with state "failed" must specify failureKind.'
+        });
+      }
+      if (banner.failureKind === 'failed_extraction' && banner.remediationCommands.length > 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['remediationCommands'],
+          message: 'SyncHealthBannerDto with failureKind "failed_extraction" must not include remediationCommands.'
+        });
+      }
+      if (banner.failureKind === 'failed_auth' && banner.remediationCommands.length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['remediationCommands'],
+          message: 'SyncHealthBannerDto with failureKind "failed_auth" must include remediationCommands.'
+        });
+      }
+    } else {
+      if (banner.failureKind !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['failureKind'],
+          message: `SyncHealthBannerDto with state "${banner.state}" must not specify failureKind.`
+        });
+      }
+      if (banner.pillarErrors !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['pillarErrors'],
+          message: `SyncHealthBannerDto with state "${banner.state}" must not specify pillarErrors.`
+        });
+      }
+    }
+
+    if (banner.state === 'healthy') {
+      if (banner.lastSyncedAt === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['lastSyncedAt'],
+          message: 'SyncHealthBannerDto with state "healthy" must specify lastSyncedAt.'
+        });
+      }
+      if (banner.lastSuccessfulSyncAt === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['lastSuccessfulSyncAt'],
+          message: 'SyncHealthBannerDto with state "healthy" must specify lastSuccessfulSyncAt.'
+        });
+      }
+      if (banner.stalenessMinutes === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['stalenessMinutes'],
+          message: 'SyncHealthBannerDto with state "healthy" must specify stalenessMinutes.'
+        });
+      }
+      if (banner.deltaSummary === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['deltaSummary'],
+          message: 'SyncHealthBannerDto with state "healthy" must specify deltaSummary.'
+        });
+      }
+      if (banner.remediationCommands.length > 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['remediationCommands'],
+          message: 'SyncHealthBannerDto with state "healthy" must not include remediationCommands.'
+        });
+      }
+    }
+
+    if (banner.state === 'never_synced') {
+      if (banner.lastSyncedAt !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['lastSyncedAt'],
+          message: 'SyncHealthBannerDto with state "never_synced" must not specify lastSyncedAt.'
+        });
+      }
+      if (banner.lastSuccessfulSyncAt !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['lastSuccessfulSyncAt'],
+          message: 'SyncHealthBannerDto with state "never_synced" must not specify lastSuccessfulSyncAt.'
+        });
+      }
+      if (banner.stalenessMinutes !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['stalenessMinutes'],
+          message: 'SyncHealthBannerDto with state "never_synced" must not specify stalenessMinutes.'
+        });
+      }
+      if (banner.deltaSummary !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['deltaSummary'],
+          message: 'SyncHealthBannerDto with state "never_synced" must not specify deltaSummary.'
+        });
+      }
+      if (banner.remediationCommands.length > 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['remediationCommands'],
+          message: 'SyncHealthBannerDto with state "never_synced" must not include remediationCommands.'
+        });
+      }
+    }
+  });
 
 export const PillarActivityTileDtoSchema = z
   .object({
@@ -54,6 +191,7 @@ export const MorningViewDtoSchema = z
 export const AllTasksViewDtoSchema = z
   .object({
     generatedAt: IsoDateTimeSchema,
+    needsReviewCount: z.number().int().nonnegative(),
     doTheseFirst: z.array(TaskDtoSchema).max(5),
     dueWithin14Days: z.array(TaskDtoSchema),
     openTasks: z.array(TaskDtoSchema),
@@ -65,6 +203,7 @@ export const AllTasksViewDtoSchema = z
 export const ReferenceViewDtoSchema = z
   .object({
     generatedAt: IsoDateTimeSchema,
+    needsReviewCount: z.number().int().nonnegative(),
     briefs: z.array(PillarStatusBriefDtoSchema),
     facts: z.array(ReferenceFactDtoSchema),
     syncBanner: SyncHealthBannerDtoSchema
@@ -74,6 +213,7 @@ export const ReferenceViewDtoSchema = z
 export const HandledViewDtoSchema = z
   .object({
     generatedAt: IsoDateTimeSchema,
+    needsReviewCount: z.number().int().nonnegative(),
     snoozed: z.array(TaskDtoSchema),
     done: z.array(TaskDtoSchema),
     dismissed: z.array(TaskDtoSchema),
@@ -187,6 +327,8 @@ export const CockpitTriageCommandDtoSchema = z
 
 export type SnoozePresetDto = z.infer<typeof SnoozePresetSchema>;
 
+export type SyncDeltaSummaryDto = z.infer<typeof SyncDeltaSummaryDtoSchema>;
+export type SyncFailureKindDto = z.infer<typeof SyncFailureKindSchema>;
 export type SyncHealthBannerDto = z.infer<typeof SyncHealthBannerDtoSchema>;
 export type PillarActivityTileDto = z.infer<typeof PillarActivityTileDtoSchema>;
 export type MorningViewDto = z.infer<typeof MorningViewDtoSchema>;

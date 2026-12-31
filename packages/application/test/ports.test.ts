@@ -91,6 +91,7 @@ describe('@cockpit/application hexagonal port contracts', () => {
       findSyncRunById: async () => null,
       listSyncRuns: async () => [],
       findLatestSyncRun: async () => null,
+      findLatestSuccessfulSyncRun: async () => null,
       pruneSyncRunsOlderThan: async (cutoff) => {
         prunedCutoff = cutoff;
         return 3;

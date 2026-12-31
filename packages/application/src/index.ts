@@ -4,6 +4,7 @@ export * from './tasks/ports.js';
 export * from './tasks/lifecycle-handlers.js';
 export * from './tasks/merge-handlers.js';
 export * from './tasks/apply-task-deltas.js';
+export * from './tasks/undo-store.js';
 export * from './reference/ports.js';
 export * from './reference/reference-handlers.js';
 export * from './reference/apply-reference-deltas.js';

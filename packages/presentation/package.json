@@ -13,10 +13,12 @@
   },
   "dependencies": {
     "@cockpit/application": "workspace:*",
+    "@cockpit/contracts": "workspace:*",
     "@cockpit/domain": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   }
 }

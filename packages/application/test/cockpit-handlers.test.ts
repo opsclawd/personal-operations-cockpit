@@ -149,10 +149,10 @@ class InMemoryReferenceRepository implements IReferenceRepository {
 }
 
 class InMemorySyncRunRepository implements ISyncRunRepository {
-  private latestRun: SyncRunRecordDto | null = null;
+  private runs: SyncRunRecordDto[] = [];
 
   setLatestRun(run: SyncRunRecordDto): void {
-    this.latestRun = run;
+    this.runs.push(run);
   }
 
   async findNotebookSyncState(): Promise<NotebookSyncState | null> {
@@ -163,16 +163,29 @@ class InMemorySyncRunRepository implements ISyncRunRepository {
   }
   async saveNotebookSyncState(): Promise<void> {}
   async recordSyncRun(run: SyncRunRecordDto): Promise<void> {
-    this.latestRun = run;
+    const idx = this.runs.findIndex((r) => r.runId === run.runId);
+    if (idx >= 0) {
+      this.runs[idx] = run;
+    } else {
+      this.runs.push(run);
+    }
   }
   async findSyncRunById(runId: string): Promise<SyncRunRecordDto | null> {
-    return this.latestRun?.runId === runId ? this.latestRun : null;
+    return this.runs.find((r) => r.runId === runId) ?? null;
   }
   async listSyncRuns(): Promise<readonly SyncRunRecordDto[]> {
-    return this.latestRun ? [this.latestRun] : [];
+    return [...this.runs].reverse();
   }
   async findLatestSyncRun(): Promise<SyncRunRecordDto | null> {
-    return this.latestRun;
+    return this.runs.at(-1) ?? null;
+  }
+  async findLatestSuccessfulSyncRun(): Promise<SyncRunRecordDto | null> {
+    for (let i = this.runs.length - 1; i >= 0; i -= 1) {
+      if (this.runs[i]?.status === 'succeeded') {
+        return this.runs[i] ?? null;
+      }
+    }
+    return null;
   }
   async pruneSyncRunsOlderThan(): Promise<number> {
     return 0;
@@ -568,5 +581,136 @@ describe('application cockpit handlers, undo window, deltas, and view queries', 
       ]
     });
     expect(refRes.strippedLockedFieldsByFactId['REF-001']).toEqual(['label', 'value']);
+  });
+
+  it('builds sync health banner accurately across healthy, failed_auth, failed_extraction, running, stale (24h), and never_synced states', async () => {
+    const h = setupHarness();
+    const now: IsoDateTimeString = '2026-01-10T15:00:00.000Z';
+
+    const neverSynced = await h.getMorning.execute({ now });
+    expect(neverSynced.syncBanner).toEqual({
+      state: 'never_synced',
+      summaryText: 'No notebook sync runs recorded yet.',
+      remediationCommands: []
+    });
+
+    await h.syncRepo.recordSyncRun({
+      runId: 'run-running-1',
+      startedAt: '2026-01-10T14:59:00.000Z',
+      status: 'running',
+      pillarsChecked: 0,
+      tasksAdded: 0,
+      tasksUpdated: 0,
+      tasksCompleted: 0,
+      factsAdded: 0,
+      factsUpdated: 0,
+      factsCompleted: 0,
+      redactionCount: 0,
+      notebookStates: []
+    });
+    const runningFirst = await h.getMorning.execute({ now });
+    expect(runningFirst.syncBanner.state).toBe('never_synced');
+
+    await h.syncRepo.recordSyncRun({
+      runId: 'run-ok-1',
+      startedAt: '2026-01-10T10:00:00.000Z',
+      finishedAt: '2026-01-10T10:05:00.000Z',
+      status: 'succeeded',
+      pillarsChecked: 6,
+      tasksAdded: 2,
+      tasksUpdated: 1,
+      tasksCompleted: 1,
+      factsAdded: 3,
+      factsUpdated: 0,
+      factsCompleted: 0,
+      redactionCount: 0,
+      notebookStates: []
+    });
+    const healthy = await h.getMorning.execute({ now });
+    expect(healthy.syncBanner).toMatchObject({
+      state: 'healthy',
+      lastSuccessfulSyncAt: '2026-01-10T10:05:00.000Z',
+      stalenessMinutes: 295,
+      deltaSummary: {
+        pillarsChecked: 6,
+        tasksAdded: 2,
+        tasksUpdated: 1,
+        tasksCompleted: 1
+      },
+      remediationCommands: []
+    });
+
+    await h.syncRepo.recordSyncRun({
+      runId: 'run-auth-fail',
+      startedAt: '2026-01-10T14:00:00.000Z',
+      finishedAt: '2026-01-10T14:01:00.000Z',
+      status: 'failed_auth',
+      pillarsChecked: 0,
+      tasksAdded: 0,
+      tasksUpdated: 0,
+      tasksCompleted: 0,
+      factsAdded: 0,
+      factsUpdated: 0,
+      factsCompleted: 0,
+      redactionCount: 0,
+      errorSummary: 'NotebookLM sign-in expired',
+      remediationHint: 'nlm auth refresh',
+      notebookStates: []
+    });
+    const failedAuth = await h.getMorning.execute({ now });
+    expect(failedAuth.syncBanner).toMatchObject({
+      state: 'failed',
+      failureKind: 'failed_auth',
+      lastSuccessfulSyncAt: '2026-01-10T10:05:00.000Z',
+      stalenessMinutes: 295,
+      remediationCommands: ['nlm auth refresh', 'nlm login']
+    });
+
+    await h.syncRepo.recordSyncRun({
+      runId: 'run-extract-fail',
+      startedAt: '2026-01-10T14:30:00.000Z',
+      finishedAt: '2026-01-10T14:32:00.000Z',
+      status: 'failed_extraction',
+      pillarsChecked: 6,
+      tasksAdded: 0,
+      tasksUpdated: 0,
+      tasksCompleted: 0,
+      factsAdded: 0,
+      factsUpdated: 0,
+      factsCompleted: 0,
+      redactionCount: 0,
+      errorSummary: 'Extraction failed for auto',
+      pillarErrors: [{ pillar: 'auto', errorCode: 'TIMEOUT', message: 'Timed out' }],
+      remediationHint: 'Retry extraction',
+      notebookStates: []
+    });
+    const failedExtract = await h.getMorning.execute({ now });
+    expect(failedExtract.syncBanner).toMatchObject({
+      state: 'failed',
+      failureKind: 'failed_extraction',
+      lastSuccessfulSyncAt: '2026-01-10T10:05:00.000Z',
+      pillarErrors: [{ pillar: 'auto', errorCode: 'TIMEOUT', message: 'Timed out' }],
+      remediationCommands: []
+    });
+
+    const staleNow: IsoDateTimeString = '2026-01-11T11:00:00.000Z';
+    await h.syncRepo.recordSyncRun({
+      runId: 'run-ok-stale',
+      startedAt: '2026-01-10T10:00:00.000Z',
+      finishedAt: '2026-01-10T10:05:00.000Z',
+      status: 'succeeded',
+      pillarsChecked: 6,
+      tasksAdded: 0,
+      tasksUpdated: 0,
+      tasksCompleted: 0,
+      factsAdded: 0,
+      factsUpdated: 0,
+      factsCompleted: 0,
+      redactionCount: 0,
+      notebookStates: []
+    });
+    const stale = await h.getMorning.execute({ now: staleNow });
+    expect(stale.syncBanner.state).toBe('stale');
+    expect(stale.syncBanner.stalenessMinutes).toBe(1495);
   });
 });

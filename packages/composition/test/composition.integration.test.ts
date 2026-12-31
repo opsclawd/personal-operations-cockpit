@@ -253,4 +253,116 @@ process.exit(9);
       rmSync(stubDir, { recursive: true, force: true });
     }
   });
+
+  it('serves Morning shell, fragment API, and POST /api/triage (with auth, 400/413 NEG-1) against PostgreSQL', async () => {
+    const bearerToken = 'web-triage-token-123456';
+    const root = createWebCompositionRoot({
+      databaseUrl: pg.databaseUrl,
+      env: {
+        COCKPIT_BIND_HOST: '127.0.0.1',
+        COCKPIT_PORT: '0',
+        COCKPIT_AUTH_ENABLED: 'true',
+        COCKPIT_OPERATOR_BEARER_TOKEN: bearerToken,
+        COCKPIT_SESSION_SECRET: 'web-triage-session-secret-123456',
+        COCKPIT_TIME_ZONE: 'America/Toronto',
+        COCKPIT_SYNC_STALE_THRESHOLD_HOURS: '24'
+      }
+    });
+
+    await root.repositories.taskRepository.save(
+      createTask({
+        id: 'TSK-001',
+        title: 'File tax return',
+        priority: 'P1',
+        primaryPillar: 'manotick',
+        owner: 'me',
+        status: 'open',
+        dueDate: '2026-04-10',
+        needsReview: true,
+        sourceNotebooks: [{ notebookId: 'nb-1', notebookName: 'Finances' }],
+        lastSyncedAt: '2026-04-01T12:00:00.000Z'
+      })
+    );
+    await root.repositories.syncRunRepository.recordSyncRun({
+      runId: 'run-web-int-1',
+      startedAt: new Date(Date.now() - 60_000).toISOString(),
+      finishedAt: new Date(Date.now() - 30_000).toISOString(),
+      status: 'succeeded',
+      pillarsChecked: 6,
+      tasksAdded: 1,
+      tasksUpdated: 0,
+      tasksCompleted: 0,
+      factsAdded: 0,
+      factsUpdated: 0,
+      factsCompleted: 0,
+      redactionCount: 0,
+      notebookStates: []
+    });
+
+    const addr = await root.start();
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+    const authHeaders = { Authorization: `Bearer ${bearerToken}` };
+
+    try {
+      // HTML shell & fragment routes
+      const htmlRes = await fetch(`${baseUrl}/`, { headers: authHeaders });
+      expect(htmlRes.status).toBe(200);
+      const html = await htmlRes.text();
+      expect(html).toContain('File tax return');
+      expect(html).toContain('1 new item to sort');
+
+      const morningApi = await fetch(`${baseUrl}/api/views/morning`, { headers: authHeaders });
+      expect(morningApi.status).toBe(200);
+      const morningJson = (await morningApi.json()) as { nowTasks: Array<{ id: string }> };
+      expect(morningJson.nowTasks.map((t) => t.id)).toEqual(['TSK-001']);
+
+      const fragRes = await fetch(`${baseUrl}/api/fragment?path=%2Ftasks%3FneedsReview%3Dtrue`, {
+        headers: authHeaders
+      });
+      expect(fragRes.status).toBe(200);
+      const fragJson = (await fragRes.json()) as { activeTab: string; mainHtml: string };
+      expect(fragJson.activeTab).toBe('tasks');
+      expect(fragJson.mainHtml).toContain('File tax return');
+
+      // NEG-1: unauthenticated POST /api/triage -> 401 without mutating DB
+      const unauthTriage = await fetch(`${baseUrl}/api/triage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'COMPLETE_TASK', taskId: 'TSK-001' })
+      });
+      expect(unauthTriage.status).toBe(401);
+      expect((await root.repositories.taskRepository.findById('TSK-001'))?.status).toBe('open');
+
+      // NEG-1: malformed JSON -> 400 without mutating DB
+      const badJsonRes = await fetch(`${baseUrl}/api/triage`, {
+        method: 'POST',
+        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        body: '{invalid-json'
+      });
+      expect(badJsonRes.status).toBe(400);
+      expect((await root.repositories.taskRepository.findById('TSK-001'))?.status).toBe('open');
+
+      // NEG-1: oversized body -> 413 without mutating DB
+      const oversizedRes = await fetch(`${baseUrl}/api/triage`, {
+        method: 'POST',
+        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        body: 'x'.repeat(1_100_000)
+      });
+      expect(oversizedRes.status).toBe(413);
+      expect((await root.repositories.taskRepository.findById('TSK-001'))?.status).toBe('open');
+
+      // Authorized COMPLETE_TASK -> 200 and mutates DB + clears needsReview
+      const okTriage = await fetch(`${baseUrl}/api/triage`, {
+        method: 'POST',
+        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'COMPLETE_TASK', taskId: 'TSK-001' })
+      });
+      expect(okTriage.status).toBe(200);
+      const updated = await root.repositories.taskRepository.findById('TSK-001');
+      expect(updated?.status).toBe('done');
+      expect(updated?.needsReview).toBe(false);
+    } finally {
+      await root.stop();
+    }
+  });
 });

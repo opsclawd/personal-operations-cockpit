@@ -1,8 +1,8 @@
 {
-  "runUuid": "906c7b55-f4bc-423e-8162-1298103c977c",
+  "runUuid": "52143372-2ad6-44d3-a225-bed76082fe03",
   "phase": "validate",
-  "kind": "timeout",
-  "message": "1 validation command(s) failed: test (timed out). See validate/ logs.",
+  "kind": "validation_failed",
+  "message": "1 validation command(s) failed: test ( ELIFECYCLE  Test failed. See above for more details.). See validate/ logs.",
   "canRetry": true,
   "suggestedAction": "Open the validate phase logs and rerun the failing command(s) locally.",
   "artifacts": [
@@ -10,5 +10,5 @@
     "validate/3-test.stderr.log",
     "validate/validation-result.json"
   ],
-  "detectedAt": "2026-12-31T03:03:19.378Z"
+  "detectedAt": "2026-12-31T05:29:27.279Z"
 }

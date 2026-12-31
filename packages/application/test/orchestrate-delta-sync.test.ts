@@ -116,6 +116,10 @@ function makePorts(store: InMemoryStore) {
     listSyncRuns: async () => Array.from(target.syncRuns.values()),
     findLatestSyncRun: async () =>
       Array.from(target.syncRuns.values()).at(-1) ?? null,
+    findLatestSuccessfulSyncRun: async () =>
+      Array.from(target.syncRuns.values())
+        .filter((r) => r.status === 'succeeded')
+        .at(-1) ?? null,
     pruneSyncRunsOlderThan: async () => 0,
     acquireSyncLease: async (runId, now, staleTimeoutMinutes = 30) => {
       const nowMs = Date.parse(now);

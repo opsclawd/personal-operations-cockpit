@@ -109,10 +109,24 @@ describe('deterministic ranking, caps, 14-day lists, chase lists, and neglected-
 
     const manotick = grid.find((t) => t.pillar === 'manotick');
     const brockville = grid.find((t) => t.pillar === 'brockville');
+    const auto = grid.find((t) => t.pillar === 'auto');
     const personal = grid.find((t) => t.pillar === 'personal');
+    const relocation = grid.find((t) => t.pillar === 'relocation');
+
     expect(manotick?.isNeglected).toBe(false);
+    expect(manotick?.statusLine).toBe('You are working on it now.');
+
     expect(brockville?.isNeglected).toBe(false);
+    expect(brockville?.statusLine).toBe('Chasing Contractor today.');
+
+    expect(auto?.isNeglected).toBe(true);
+    expect(auto?.statusLine).toBe('Nothing due soon. Next step: Task TSK-003');
+
     expect(personal?.isNeglected).toBe(true);
     expect(personal?.suggestedNextTaskId).toBe('TSK-004');
+    expect(personal?.statusLine).toBe('Nothing due soon. Next step: Task TSK-004');
+
+    expect(relocation?.isNeglected).toBe(true);
+    expect(relocation?.statusLine).toBe('Nothing due soon. No open backlog tasks.');
   });
 });

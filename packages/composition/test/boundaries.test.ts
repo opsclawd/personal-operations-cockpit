@@ -63,6 +63,7 @@ describe('Single-operator architecture & boundary assertions', () => {
         findSyncRunById: async () => null,
         listSyncRuns: async () => [],
         findLatestSyncRun: async () => null,
+        findLatestSuccessfulSyncRun: async () => null,
         pruneSyncRunsOlderThan: async () => 0,
         acquireSyncLease: async () => ({ acquired: true, expiredStaleRunIds: [] }),
         releaseSyncLease: async () => undefined
