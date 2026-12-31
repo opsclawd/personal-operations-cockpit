@@ -5,20 +5,27 @@ import type {
   SyncFailureAlertDto,
   SyncRunRecordDto
 } from '@cockpit/contracts';
-import type { IsoDateTimeString, NotebookSyncState, Sha256Hex } from '@cockpit/domain';
+import type { IsoDateTimeString, NotebookSyncState, Pillar, Sha256Hex } from '@cockpit/domain';
+
+export type SnapshotUpdatedAtSource = 'cli_metadata' | 'local_fetch_fallback';
 
 export interface KnowledgeNotebookDescriptor {
   readonly notebookId: string;
   readonly notebookName: string;
   readonly tags: readonly string[];
-  readonly updatedAt: IsoDateTimeString;
+  readonly updatedAt?: IsoDateTimeString;
+  readonly pillar?: Pillar;
+  readonly contentSha256?: Sha256Hex;
 }
 
 export interface KnowledgeNotebookSnapshot {
   readonly notebookId: string;
   readonly notebookName: string;
   readonly tags: readonly string[];
-  readonly updatedAt: IsoDateTimeString;
+  readonly updatedAt?: IsoDateTimeString;
+  readonly fetchedAt?: IsoDateTimeString;
+  readonly updatedAtSource?: SnapshotUpdatedAtSource;
+  readonly pillar?: Pillar;
   readonly content: string;
   readonly contentSha256: Sha256Hex;
 }
@@ -26,6 +33,10 @@ export interface KnowledgeNotebookSnapshot {
 export interface KnowledgeSourceAuthStatus {
   readonly authenticated: boolean;
   readonly message?: string;
+  readonly exitCode?: number;
+  readonly command?: string;
+  readonly remediationCommands?: readonly string[];
+  readonly remediationCommand?: string;
 }
 
 export interface IKnowledgeSourcePort {

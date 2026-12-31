@@ -127,7 +127,7 @@ export async function startEphemeralPostgres(): Promise<EphemeralPostgresInstanc
 
 export async function truncateAllTables(prisma: PrismaClient): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE tasks, reference_facts, pillar_status_briefs, notebook_sync_states, sync_runs, sync_leases RESTART IDENTITY CASCADE;'
+    'TRUNCATE TABLE tasks, reference_facts, pillar_status_briefs, notebook_sync_states, sync_runs, sync_leases, dashboard_alerts RESTART IDENTITY CASCADE;'
   );
   await prisma.$executeRawUnsafe('ALTER SEQUENCE task_id_seq RESTART WITH 1;');
   await prisma.$executeRawUnsafe('ALTER SEQUENCE reference_fact_id_seq RESTART WITH 1;');

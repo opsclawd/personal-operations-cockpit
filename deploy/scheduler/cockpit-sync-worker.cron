@@ -1,0 +1,4 @@
+# Personal Operations Cockpit local workstation sync schedule
+CRON_TZ=America/Toronto
+TZ=America/Toronto
+30 6,17 * * * cd /opt/personal-operations-cockpit && node packages/composition/dist/worker.js

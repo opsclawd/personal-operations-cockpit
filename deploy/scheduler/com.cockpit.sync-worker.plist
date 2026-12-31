@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>Label</key>
+    <string>com.cockpit.sync-worker</string>
+    <key>WorkingDirectory</key>
+    <string>/opt/personal-operations-cockpit</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+      <key>TZ</key>
+      <string>America/Toronto</string>
+      <key>COCKPIT_SYNC_TIMEZONE</key>
+      <string>America/Toronto</string>
+    </dict>
+    <key>ProgramArguments</key>
+    <array>
+      <string>/bin/bash</string>
+      <string>-lc</string>
+      <string>cd /opt/personal-operations-cockpit &amp;&amp; node packages/composition/dist/worker.js</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <array>
+      <dict>
+        <key>Hour</key>
+        <integer>6</integer>
+        <key>Minute</key>
+        <integer>30</integer>
+      </dict>
+      <dict>
+        <key>Hour</key>
+        <integer>17</integer>
+        <key>Minute</key>
+        <integer>30</integer>
+      </dict>
+    </array>
+  </dict>
+</plist>

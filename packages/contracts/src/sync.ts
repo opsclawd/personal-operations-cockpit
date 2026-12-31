@@ -265,6 +265,97 @@ export const SecurityAlertDtoSchema = z
   })
   .strict();
 
+export const NlmCliCapabilitiesDtoSchema = z
+  .object({
+    checkedAt: IsoDateTimeSchema,
+    binary: z.string().trim().min(1),
+    installedVersion: z.string().trim().min(1),
+    pinnedVersion: z.string().trim().min(1),
+    versionMatches: z.boolean(),
+    authCheckCommand: z.enum(['auth refresh', 'login --check']),
+    authRefreshExitCode: z.number().int().nonnegative(),
+    loginCheckExitCode: z.number().int().nonnegative(),
+    invalidAuthExitCodes: z
+      .object({
+        authRefresh: z.number().int().positive(),
+        loginCheck: z.number().int().positive()
+      })
+      .strict()
+      .optional(),
+    supportsTags: z.boolean(),
+    supportsNewConversation: z.boolean(),
+    supportsUpdatedAtTimestamps: z.boolean(),
+    fallbackRequired: z
+      .object({
+        localPillarMapping: z.boolean(),
+        localSha256Hashing: z.boolean()
+      })
+      .strict()
+  })
+  .strict()
+  .superRefine((caps, ctx) => {
+    if (caps.fallbackRequired.localPillarMapping !== !caps.supportsTags) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['fallbackRequired', 'localPillarMapping'],
+        message: 'fallbackRequired.localPillarMapping must equal !supportsTags'
+      });
+    }
+    if (caps.fallbackRequired.localSha256Hashing !== !caps.supportsUpdatedAtTimestamps) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['fallbackRequired', 'localSha256Hashing'],
+        message: 'fallbackRequired.localSha256Hashing must equal !supportsUpdatedAtTimestamps'
+      });
+    }
+    if (caps.versionMatches !== (caps.installedVersion === caps.pinnedVersion)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['versionMatches'],
+        message: 'versionMatches must equal (installedVersion === pinnedVersion)'
+      });
+    }
+  });
+
+export const WorkstationScheduleConfigDtoSchema = z
+  .object({
+    timeZone: z.string().trim().min(1),
+    times: z
+      .array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected HH:MM 24-hour time'))
+      .min(1),
+    workerCommand: z.string().trim().min(1),
+    workingDirectory: z.string().trim().min(1)
+  })
+  .strict();
+
+export const DashboardBannerSyncFailureAlertDtoSchema = z
+  .object({
+    id: z.string().trim().min(1),
+    alertType: z.literal('sync_failure'),
+    runId: z.string().trim().min(1),
+    occurredAt: IsoDateTimeSchema,
+    errorCode: z.string().trim().min(1),
+    message: z.string().trim().min(1),
+    remediationCommands: z.array(z.string().trim().min(1))
+  })
+  .strict();
+
+export const DashboardBannerSecurityAlertDtoSchema = z
+  .object({
+    id: z.string().trim().min(1),
+    alertType: z.literal('security_findings'),
+    runId: z.string().trim().min(1),
+    occurredAt: IsoDateTimeSchema,
+    findingsCount: z.number().int().positive(),
+    affectedNotebooks: z.array(SourceNotebookSchema).min(1)
+  })
+  .strict();
+
+export const DashboardBannerAlertDtoSchema = z.discriminatedUnion('alertType', [
+  DashboardBannerSyncFailureAlertDtoSchema,
+  DashboardBannerSecurityAlertDtoSchema
+]);
+
 export type GlobalContextIndexDto = z.infer<typeof GlobalContextIndexDtoSchema>;
 export type SyncExtractionRequestDto = z.infer<typeof SyncExtractionRequestDtoSchema>;
 export type TaskDeltaItemDto = z.infer<typeof TaskDeltaItemSchema>;
@@ -275,3 +366,6 @@ export type PillarSyncErrorDto = z.infer<typeof PillarSyncErrorDtoSchema>;
 export type SyncRunRecordDto = z.infer<typeof SyncRunRecordDtoSchema>;
 export type SyncFailureAlertDto = z.infer<typeof SyncFailureAlertDtoSchema>;
 export type SecurityAlertDto = z.infer<typeof SecurityAlertDtoSchema>;
+export type NlmCliCapabilitiesDto = z.infer<typeof NlmCliCapabilitiesDtoSchema>;
+export type WorkstationScheduleConfigDto = z.infer<typeof WorkstationScheduleConfigDtoSchema>;
+export type DashboardBannerAlertDto = z.infer<typeof DashboardBannerAlertDtoSchema>;

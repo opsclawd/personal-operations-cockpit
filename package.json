@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "test": "pnpm -r --if-present test",
     "boundaries": "depcruise --config .dependency-cruiser.cjs packages",
-    "backup:db": "bash scripts/backup-postgres.sh"
+    "backup:db": "bash scripts/backup-postgres.sh",
+    "verify:nlm-cli": "bash scripts/verify-nlm-cli-contract.sh"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",
