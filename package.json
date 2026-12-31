@@ -9,13 +9,24 @@
   },
   "scripts": {
     "build": "pnpm -r build",
+    "start": "node packages/composition/dist/server.js",
+    "start:worker": "node apps/sync-worker/dist/cli.js",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "test": "pnpm -r --if-present test",
-    "boundaries": "depcruise --config .dependency-cruiser.cjs packages"
+    "test:invariants": "pnpm --filter @cockpit/domain test -- six-invariants.fast.test.ts",
+    "test:replay": "pnpm --filter @cockpit/application test -- replay-14-day-deduplication.test.ts",
+    "test:filter-bench": "pnpm --filter @cockpit/presentation test -- reference-filter-benchmark.e2e.test.ts",
+    "test:visual": "pnpm --filter @cockpit/presentation test -- visual-conformance.e2e.test.ts",
+    "test:epic-integration": "pnpm --filter @cockpit/composition test -- epic-e2e-journey.integration.test.ts epic-contracts.integration.test.ts epic-negative-resilience.integration.test.ts && pnpm --filter @cockpit/presentation test -- epic-visual-accessibility.e2e.test.ts",
+    "boundaries": "depcruise --config .dependency-cruiser.cjs packages apps",
+    "backup:db": "bash scripts/backup-postgres.sh",
+    "verify:nlm-cli": "bash scripts/verify-nlm-cli-contract.sh"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.13.10",
     "dependency-cruiser": "^16.10.0",
     "eslint": "^9.21.0",
     "typescript": "^5.8.2",

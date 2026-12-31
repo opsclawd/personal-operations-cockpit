@@ -1,0 +1,191 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TaskPriority {
+  P1
+  P2
+  P3
+}
+
+enum TaskStatus {
+  open
+  snoozed
+  done
+  dismissed
+  merged
+}
+
+enum TaskCompletionSource {
+  manual
+  sync
+}
+
+enum ReferenceFactCategory {
+  Date
+  Amount
+  Terms
+  Vendor
+  Account
+  Constraint
+}
+
+enum ReferenceFactStatus {
+  active
+  superseded
+  archived
+}
+
+enum SyncRunStatus {
+  running
+  succeeded
+  failed_auth
+  failed_extraction
+}
+
+model TaskRecord {
+  id                  String                @id
+  title               String
+  details             String?
+  subtopic            String?
+  priority            TaskPriority
+  primaryPillar       String                @map("primary_pillar")
+  owner               String
+  status              TaskStatus
+  dueDate             String?               @map("due_date")
+  snoozedUntil        DateTime?             @map("snoozed_until") @db.Timestamptz(3)
+  snoozedUntilIso     String?               @map("snoozed_until_iso")
+  completedAt         DateTime?             @map("completed_at") @db.Timestamptz(3)
+  completedAtIso      String?               @map("completed_at_iso")
+  completionSource    TaskCompletionSource? @map("completion_source")
+  dismissedAt         DateTime?             @map("dismissed_at") @db.Timestamptz(3)
+  dismissedAtIso      String?               @map("dismissed_at_iso")
+  mergedIntoTaskId    String?               @map("merged_into_task_id")
+  aliasesJson         Json                  @map("aliases_json")
+  lockedFieldsJson    Json                  @map("locked_fields_json")
+  sourceNotebooksJson Json                  @map("source_notebooks_json")
+  needsReview         Boolean               @default(false) @map("needs_review")
+  lastSyncedAt        DateTime              @map("last_synced_at") @db.Timestamptz(3)
+  lastSyncedAtIso     String                @map("last_synced_at_iso")
+  nextChaseDate       String?               @map("next_chase_date")
+  lastChasedAt        DateTime?             @map("last_chased_at") @db.Timestamptz(3)
+  lastChasedAtIso     String?               @map("last_chased_at_iso")
+  deduplicationKey    String?               @unique @map("deduplication_key")
+  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([primaryPillar])
+  @@index([status])
+  @@index([needsReview])
+  @@index([completedAt])
+  @@map("tasks")
+}
+
+model ReferenceFactRecord {
+  id                  String                @id
+  category            ReferenceFactCategory
+  label               String
+  value               String
+  subtopic            String?
+  primaryPillar       String                @map("primary_pillar")
+  pinned              Boolean               @default(false)
+  lockedFieldsJson    Json                  @map("locked_fields_json")
+  status              ReferenceFactStatus
+  supersededByFactId  String?               @map("superseded_by_fact_id")
+  supersedesFactId    String?               @map("supersedes_fact_id")
+  sourceNotebooksJson Json                  @map("source_notebooks_json")
+  lastSyncedAt        DateTime              @map("last_synced_at") @db.Timestamptz(3)
+  lastSyncedAtIso     String                @map("last_synced_at_iso")
+  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([primaryPillar])
+  @@index([status])
+  @@index([category])
+  @@index([pinned])
+  @@map("reference_facts")
+}
+
+model PillarStatusBriefRecord {
+  pillar              String   @id
+  summary             String
+  sourceNotebooksJson Json     @map("source_notebooks_json")
+  lastSyncedAt        DateTime @map("last_synced_at") @db.Timestamptz(3)
+  lastSyncedAtIso     String   @map("last_synced_at_iso")
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("pillar_status_briefs")
+}
+
+model NotebookSyncStateRecord {
+  notebookId    String   @id @map("notebook_id")
+  notebookName  String   @map("notebook_name")
+  pillar        String
+  updatedAt     DateTime @map("updated_at") @db.Timestamptz(3)
+  updatedAtIso  String   @map("updated_at_iso")
+  contentSha256 String   @map("content_sha256")
+  persistedAt   DateTime @default(now()) @updatedAt @map("persisted_at") @db.Timestamptz(3)
+
+  @@map("notebook_sync_states")
+}
+
+model SyncRunRecord {
+  runId              String        @id @map("run_id")
+  startedAt          DateTime      @map("started_at") @db.Timestamptz(3)
+  startedAtIso       String        @map("started_at_iso")
+  finishedAt         DateTime?     @map("finished_at") @db.Timestamptz(3)
+  finishedAtIso      String?       @map("finished_at_iso")
+  status             SyncRunStatus
+  pillarsChecked     Int           @map("pillars_checked")
+  tasksAdded         Int           @map("tasks_added")
+  tasksUpdated       Int           @map("tasks_updated")
+  tasksCompleted     Int           @map("tasks_completed")
+  factsAdded         Int           @map("facts_added")
+  factsUpdated       Int           @map("facts_updated")
+  factsCompleted     Int           @map("facts_completed")
+  redactionCount     Int           @map("redaction_count")
+  errorCode          String?       @map("error_code")
+  errorMessage       String?       @map("error_message")
+  errorSummary       String?       @map("error_summary")
+  pillarErrorsJson   Json?         @map("pillar_errors_json")
+  remediationHint    String?       @map("remediation_hint")
+  notebookStatesJson Json          @map("notebook_states_json")
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([startedAt])
+  @@index([status])
+  @@map("sync_runs")
+}
+
+model SyncLeaseRecord {
+  leaseKey   String   @id @map("lease_key")
+  runId      String   @map("run_id")
+  acquiredAt DateTime @map("acquired_at") @db.Timestamptz(3)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@map("sync_leases")
+}
+
+model DashboardAlertRecord {
+  id                      String   @id
+  alertType               String   @map("alert_type")
+  runId                   String   @map("run_id")
+  occurredAt              DateTime @map("occurred_at") @db.Timestamptz(3)
+  occurredAtIso           String   @map("occurred_at_iso")
+  errorCode               String?  @map("error_code")
+  message                 String?
+  remediationCommandsJson Json?    @map("remediation_commands_json")
+  findingsCount           Int?     @map("findings_count")
+  affectedNotebooksJson   Json?    @map("affected_notebooks_json")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([runId])
+  @@index([alertType])
+  @@index([occurredAt])
+  @@map("dashboard_alerts")
+}

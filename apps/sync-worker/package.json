@@ -1,0 +1,28 @@
+{
+  "name": "@cockpit/sync-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "cockpit-sync": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@cockpit/application": "workspace:*",
+    "@cockpit/composition": "workspace:*",
+    "@cockpit/domain": "workspace:*"
+  },
+  "scripts": {
+    "start": "node ./dist/cli.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}
